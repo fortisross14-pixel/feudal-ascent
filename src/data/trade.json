@@ -1,0 +1,35 @@
+{
+  "tiers": {
+    "regional": {
+      "name": "Regional Trade Company",
+      "openCost": 500,
+      "openTurns": 1,
+      "scope": "duchy",
+      "tripTurns": 2,
+      "transportFeePercent": 10,
+      "description": "Trade within your duchy."
+    },
+    "national": {
+      "name": "National Trade Company",
+      "openCost": 3000,
+      "openTurns": 2,
+      "requires": "regional",
+      "scope": "kingdom",
+      "tripTurns": 4,
+      "transportFeePercent": 20,
+      "description": "Trade anywhere in your kingdom. Caravans required."
+    },
+    "international": {
+      "name": "International Trade Company",
+      "openCost": 15000,
+      "openTurns": 3,
+      "requires": "national",
+      "scope": "world",
+      "tripTurns": 8,
+      "transportFeePercent": 35,
+      "description": "Trade across kingdoms. Ships and caravans required. Currency conversion losses apply."
+    }
+  },
+  "traderHireCost": 50,
+  "traderWagePerTurn": 3
+}

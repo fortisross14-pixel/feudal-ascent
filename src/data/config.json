@@ -1,0 +1,10 @@
+{
+  "actionsPerYear": 6,
+  "clickWindowSeconds": 30,
+  "maxClicksPerSecond": 4,
+  "moneyPerClickPerStat": 1,
+  "startingMoney": 50,
+  "startingAge": 18,
+  "startingStats": { "strength": 2, "intelligence": 1, "craftsmanship": 1, "combat": 1, "leadership": 1 },
+  "startingTownId": "millbrook"
+}

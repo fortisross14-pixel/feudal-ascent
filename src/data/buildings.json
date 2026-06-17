@@ -1,0 +1,114 @@
+{
+  "pasture": {
+    "name": "Pasture",
+    "produces": "meat",
+    "requiredSkill": "craftsmanship",
+    "requiredExpertJob": "shepherd",
+    "buildTurns": 2,
+    "townTypes": ["village", "city", "castle"],
+    "terrains": ["river", "mountain", "plains"],
+    "levels": [
+      { "level": 1, "buildCost": 200, "maxHires": 1, "outputPerWorker": 3, "upkeepPerTurn": 5 },
+      { "level": 2, "expandCost": 400, "expandTurns": 2, "maxHires": 2, "outputPerWorker": 4, "upkeepPerTurn": 10 },
+      { "level": 3, "expandCost": 800, "expandTurns": 3, "maxHires": 4, "outputPerWorker": 5, "upkeepPerTurn": 20 }
+    ]
+  },
+  "fishing_wharf": {
+    "name": "Fishing Wharf",
+    "produces": "fish",
+    "requiredSkill": "strength",
+    "requiredExpertJob": "fisherman",
+    "buildTurns": 2,
+    "townTypes": ["village", "city"],
+    "terrains": ["sea", "river"],
+    "levels": [
+      { "level": 1, "buildCost": 150, "maxHires": 1, "outputPerWorker": 4, "upkeepPerTurn": 4 },
+      { "level": 2, "expandCost": 300, "expandTurns": 2, "maxHires": 2, "outputPerWorker": 5, "upkeepPerTurn": 8 },
+      { "level": 3, "expandCost": 600, "expandTurns": 3, "maxHires": 4, "outputPerWorker": 6, "upkeepPerTurn": 16 }
+    ]
+  },
+  "farm": {
+    "name": "Farm",
+    "produces": "cereals",
+    "requiredSkill": "strength",
+    "requiredExpertJob": "field_hand",
+    "buildTurns": 2,
+    "townTypes": ["village", "city", "abbey"],
+    "terrains": ["plains", "river"],
+    "levels": [
+      { "level": 1, "buildCost": 180, "maxHires": 1, "outputPerWorker": 5, "upkeepPerTurn": 4 },
+      { "level": 2, "expandCost": 350, "expandTurns": 2, "maxHires": 2, "outputPerWorker": 6, "upkeepPerTurn": 8 },
+      { "level": 3, "expandCost": 700, "expandTurns": 3, "maxHires": 4, "outputPerWorker": 8, "upkeepPerTurn": 16 }
+    ]
+  },
+  "vineyard": {
+    "name": "Vineyard",
+    "produces": "wine",
+    "requiredSkill": "craftsmanship",
+    "requiredExpertJob": "vintner_helper",
+    "buildTurns": 3,
+    "townTypes": ["village", "city", "abbey"],
+    "terrains": ["river", "plains"],
+    "levels": [
+      { "level": 1, "buildCost": 500, "maxHires": 1, "outputPerWorker": 2, "upkeepPerTurn": 12 },
+      { "level": 2, "expandCost": 1000, "expandTurns": 3, "maxHires": 2, "outputPerWorker": 3, "upkeepPerTurn": 25 },
+      { "level": 3, "expandCost": 2000, "expandTurns": 4, "maxHires": 4, "outputPerWorker": 4, "upkeepPerTurn": 50 }
+    ]
+  },
+  "lumber_camp": {
+    "name": "Lumber Camp",
+    "produces": "wood",
+    "requiredSkill": "strength",
+    "requiredExpertJob": "lumberjack",
+    "buildTurns": 2,
+    "townTypes": ["village", "city"],
+    "terrains": ["forest", "mountain"],
+    "levels": [
+      { "level": 1, "buildCost": 160, "maxHires": 1, "outputPerWorker": 5, "upkeepPerTurn": 4 },
+      { "level": 2, "expandCost": 320, "expandTurns": 2, "maxHires": 2, "outputPerWorker": 7, "upkeepPerTurn": 8 },
+      { "level": 3, "expandCost": 640, "expandTurns": 3, "maxHires": 4, "outputPerWorker": 9, "upkeepPerTurn": 16 }
+    ]
+  },
+  "quarry": {
+    "name": "Quarry",
+    "produces": "stone",
+    "requiredSkill": "strength",
+    "requiredExpertJob": "stonecutter",
+    "buildTurns": 3,
+    "townTypes": ["village", "city"],
+    "terrains": ["mountain"],
+    "levels": [
+      { "level": 1, "buildCost": 220, "maxHires": 1, "outputPerWorker": 4, "upkeepPerTurn": 5 },
+      { "level": 2, "expandCost": 440, "expandTurns": 3, "maxHires": 2, "outputPerWorker": 5, "upkeepPerTurn": 10 },
+      { "level": 3, "expandCost": 880, "expandTurns": 4, "maxHires": 4, "outputPerWorker": 7, "upkeepPerTurn": 20 }
+    ]
+  },
+  "iron_mine": {
+    "name": "Iron Mine",
+    "produces": "iron",
+    "requiredSkill": "strength",
+    "requiredExpertJob": "miner",
+    "buildTurns": 3,
+    "townTypes": ["village", "city"],
+    "terrains": ["mountain"],
+    "levels": [
+      { "level": 1, "buildCost": 350, "maxHires": 1, "outputPerWorker": 3, "upkeepPerTurn": 8 },
+      { "level": 2, "expandCost": 700, "expandTurns": 3, "maxHires": 2, "outputPerWorker": 4, "upkeepPerTurn": 16 },
+      { "level": 3, "expandCost": 1400, "expandTurns": 4, "maxHires": 4, "outputPerWorker": 5, "upkeepPerTurn": 32 }
+    ]
+  },
+  "weaver": {
+    "name": "Weaver",
+    "produces": "cloth",
+    "requiredSkill": "craftsmanship",
+    "requiredExpertJob": "weaver_apprentice",
+    "buildTurns": 2,
+    "townTypes": ["village", "city", "abbey"],
+    "terrains": ["plains", "river", "sea", "forest", "mountain", "desert"],
+    "levels": [
+      { "level": 1, "buildCost": 250, "maxHires": 1, "outputPerWorker": 3, "upkeepPerTurn": 6 },
+      { "level": 2, "expandCost": 500, "expandTurns": 2, "maxHires": 2, "outputPerWorker": 4, "upkeepPerTurn": 12 },
+      { "level": 3, "expandCost": 1000, "expandTurns": 3, "maxHires": 4, "outputPerWorker": 5, "upkeepPerTurn": 24 }
+    ]
+  }
+}
