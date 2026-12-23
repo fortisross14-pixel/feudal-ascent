@@ -1,0 +1,78 @@
+/** One shared look: warm lambert, baked shade, lamplight at night, and a jointed rig in the vertex shader. */
+import * as THREE from 'three';
+export const U = { uT: { value: 0 }, uNight: { value: 0 }, uSnow: { value: 0 }, uWind: { value: 1 }, uRim: { value: new THREE.Color(0xffd9a8) } };
+/** Bones. People: 0 torso, 1 head, 2/3 right upper and fore arm, 4/5 left, 6/7 right thigh and shin, 8/9 left. Horse: 11-14 legs, 15 neck. World: 20 flag, 21 wheel, 22 foliage. */
+export const B = { torso: 0, head: 1, armR: 2, foreR: 3, armL: 4, foreL: 5, legR: 6, shinR: 7, legL: 8, shinL: 9, hFR: 11, hFL: 12, hBR: 13, hBL: 14, neck: 15, flag: 20, spin: 21, leaf: 22 } as const;
+const RIG = /* glsl */`
+attribute vec2 aData; uniform float uT, uWind; varying float vGlow; varying float vUp;
+#ifdef RIG
+attribute vec4 iA, iB, iC, iD; varying float vFlash;
+void rx(inout vec3 p, inout vec3 n, vec3 o, float a){ float s = sin(a), c = cos(a); p -= o; p.yz = vec2(p.y*c + p.z*s, p.z*c - p.y*s); p += o; n.yz = vec2(n.y*c + n.z*s, n.z*c - n.y*s); }
+void rz(inout vec3 p, inout vec3 n, vec3 o, float a){ float s = sin(a), c = cos(a); p -= o; p.xy = vec2(p.x*c - p.y*s, p.x*s + p.y*c); p += o; n.xy = vec2(n.x*c - n.y*s, n.x*s + n.y*c); }
+void ry(inout vec3 p, inout vec3 n, vec3 o, float a){ float s = sin(a), c = cos(a); p -= o; p.xz = vec2(p.x*c + p.z*s, p.z*c - p.x*s); p += o; n.xz = vec2(n.x*c + n.z*s, n.z*c - n.x*s); }
+void rig(inout vec3 p, inout vec3 n){
+  float b = floor(aData.x + .5); vFlash = iD.w;
+  if (b < 10.) {
+    bool top = true;
+    if (b < .5) { top = p.y > .86; if (!top) { float k = smoothstep(-.09,.09,p.x), a = mix(iC.z, iC.x, k); float w = smoothstep(.88,.62,p.y); a = p.z > 0. ? max(a, -.1) : min(a, max(.1, a*.75)); rx(p, n, vec3(0.,.84,0.), a*w*.82); } }
+    else if (b < 1.5) { vec3 o = vec3(0.,1.32,0.); p = o + (p - o)*iD.y; rx(p, n, o, -iA.w); ry(p, n, o, iB.w); }
+    else if (b < 3.5) { if (b > 2.5) rx(p, n, vec3(.245,.98,0.), iA.z); rx(p, n, vec3(.19,1.2,0.), iA.x); rz(p, n, vec3(.19,1.2,0.), iA.y); }
+    else if (b < 5.5) { if (b > 4.5) rx(p, n, vec3(-.245,.98,0.), iB.z); rx(p, n, vec3(-.19,1.2,0.), iB.x); rz(p, n, vec3(-.19,1.2,0.), -iB.y); }
+    else if (b < 7.5) { if (b > 6.5) rx(p, n, vec3(.095,.43,0.), -iC.y); rx(p, n, vec3(.09,.8,0.), iC.x); top = false; }
+    else { if (b > 8.5) rx(p, n, vec3(-.095,.43,0.), -iC.w); rx(p, n, vec3(-.09,.8,0.), iC.z); top = false; }
+    if (top) rx(p, n, vec3(0.,.86,0.), -iD.x);
+  } else if (b < 14.5) { float a = b < 11.5 ? iC.x : b < 12.5 ? iC.y : b < 13.5 ? iC.z : iC.w; rx(p, n, vec3(0., .92, b < 12.5 ? .5 : -.52), a); }
+  else if (b < 15.5) { rx(p, n, vec3(0., 1.15, .42), iA.w); }
+}
+#endif
+void sway(inout vec3 p){
+  float b = floor(aData.x + .5);
+  #ifdef WORLD
+  if (b == 20.) { float w = sin(p.x*2.3 + p.z*2.3 - uT*4.6)*.12 + sin(p.x*4.1 - uT*7.)*.04; p.z += w*uWind; p.x += w*.4*uWind; }
+  else if (b == 22.) { float h = max(p.y - .6, 0.); p.x += sin(uT*1.1 + p.x*.6 + p.z*.4)*.018*h*uWind; p.z += cos(uT*.9 + p.z*.5)*.012*h*uWind; }
+  #endif
+}`;
+export interface MatOpt { rig?: boolean; map?: THREE.Texture; transparent?: boolean; opacity?: number; rim?: number; side?: THREE.Side }
+export function lit(o: MatOpt = {}): THREE.MeshLambertMaterial {
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: o.side ?? THREE.DoubleSide, transparent: !!o.transparent, opacity: o.opacity ?? 1 });
+  m.defines = o.rig ? { RIG: 1 } : { WORLD: 1 };
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, U);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + RIG)
+      .replace('#include <beginnormal_vertex>', `vec3 objectNormal = vec3(normal); vec3 P0 = vec3(position); ${o.rig ? 'rig(P0, objectNormal);' : ''}`)
+      .replace('#include <begin_vertex>', 'vec3 transformed = P0; sway(transformed); vGlow = aData.y; vUp = objectNormal.y;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uNight, uSnow, uT; uniform vec3 uRim; varying float vGlow, vUp;${o.rig ? 'varying float vFlash;' : ''}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${o.rig ? '' : 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.9,.94,1.), smoothstep(.45,.8,vUp)*uSnow*step(vGlow,.1));'}`)
+      .replace('#include <opaque_fragment>', `
+      if (vGlow > 1.5) outgoingLight = diffuseColor.rgb*(1.5 + .35*sin(uT*9.)*sin(uT*5.3)); else if (vGlow > .5) outgoingLight = mix(outgoingLight*.55, diffuseColor.rgb*1.7, uNight);
+      { float f = 1. - abs(dot(normalize(vViewPosition), normalize(normal))); outgoingLight += uRim*diffuseColor.rgb*pow(f, 3.)*${(o.rim ?? (o.rig ? 0.5 : 0.12)).toFixed(2)}*(1. - .6*uNight); }
+      ${o.rig ? 'outgoingLight = mix(outgoingLight, vec3(1.,.93,.85), clamp(vFlash,0.,1.)*.8);' : ''}
+      #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'lit' + (o.rig ? 1 : 0) + (o.rim ?? ''); return m;
+}
+export function depth(rig: boolean): THREE.MeshDepthMaterial {
+  const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); m.defines = { ...(rig ? { RIG: 1 } : { WORLD: 1 }), DEPTH_PACKING: 3201 };
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + RIG).replace('#include <begin_vertex>', `vec3 transformed = vec3(position); vec3 nn = vec3(0.,1.,0.); ${rig ? 'rig(transformed, nn);' : ''} sway(transformed); vGlow = 0.; vUp = 0.;`); };
+  m.customProgramCacheKey = () => 'dep' + (rig ? 1 : 0); return m;
+}
+export const RIGMAT = lit({ rig: true }), RIGDEP = depth(true), WORLD = lit(), WORLDDEP = depth(false);
+/** Pose: [armR fwd, armR out, elbowR, headPitch, armL fwd, armL out, elbowL, headYaw, legR, kneeR, legL, kneeL, lean, headScale, spare, flash] */
+export type Pose = Float32Array;
+const D = new THREE.Object3D();
+/** A crowd sharing one model. */
+export class Batch {
+  mesh: THREE.InstancedMesh; n = 0; cap: number; private a: THREE.InstancedBufferAttribute[] = [];
+  constructor(parent: THREE.Object3D, geo: THREE.BufferGeometry, cap: number, shadow = true) {
+    this.cap = cap; const g = new THREE.BufferGeometry(); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); g.setIndex(geo.index);
+    for (const k of ['iA', 'iB', 'iC', 'iD']) { const q = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); q.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, q); this.a.push(q); }
+    this.mesh = new THREE.InstancedMesh(g, RIGMAT, cap); this.mesh.customDepthMaterial = RIGDEP; this.mesh.frustumCulled = false; this.mesh.castShadow = shadow; this.mesh.receiveShadow = true; this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); parent.add(this.mesh);
+  }
+  begin() { this.n = 0; }
+  put(x: number, y: number, z: number, ry: number, s: number, w: number, p: Pose, rx = 0, rz = 0) {
+    if (this.n >= this.cap) return; D.position.set(x, y, z); D.rotation.set(rx, ry, rz, 'YXZ'); D.scale.set(s * w, s, s * w); D.updateMatrix(); this.mesh.setMatrixAt(this.n, D.matrix);
+    for (let k = 0; k < 4; k++) (this.a[k].array as Float32Array).set(p.subarray(k * 4, k * 4 + 4), this.n * 4); this.n++;
+  }
+  end() { this.mesh.count = this.n; this.mesh.visible = this.n > 0; if (!this.n) return; for (const q of [this.mesh.instanceMatrix, ...this.a]) q.needsUpdate = true; }
+  dispose() { this.mesh.removeFromParent(); this.mesh.dispose(); this.mesh.geometry.dispose(); }
+}

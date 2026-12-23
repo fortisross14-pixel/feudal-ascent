@@ -1,22 +1,25 @@
 {
-  "name": "feudal-ascent",
+  "name": "blood-and-crown",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
-    "preview": "vite preview"
+    "build": "tsc --noEmit && vite build",
+    "check": "tsc --noEmit",
+    "test": "node --test scripts/sim.test.ts"
   },
   "dependencies": {
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "three": "^0.185.1"
   },
   "devDependencies": {
-    "@types/react": "^18.3.12",
-    "@types/react-dom": "^18.3.1",
-    "@vitejs/plugin-react": "^4.3.4",
-    "typescript": "^5.6.3",
-    "vite": "^5.4.11"
+    "@fontsource/alegreya-sans": "^5.3.1",
+    "@fontsource/almendra": "^5.3.1",
+    "@iconify-json/game-icons": "^1.2.4",
+    "@types/node": "^22.20.8",
+    "@types/three": "^0.185.4",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vite-plugin-singlefile": "^2.3.4"
   }
 }

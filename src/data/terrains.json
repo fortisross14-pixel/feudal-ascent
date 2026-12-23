@@ -1,8 +1,0 @@
-{
-  "river": { "name": "River", "description": "Fertile lowlands with flowing water." },
-  "mountain": { "name": "Mountain", "description": "Rocky highlands rich in ore." },
-  "desert": { "name": "Desert", "description": "Arid lands where spices and trade caravans thrive." },
-  "sea": { "name": "Sea", "description": "Coastal town with harbor access." },
-  "plains": { "name": "Plains", "description": "Open grasslands ideal for farming." },
-  "forest": { "name": "Forest", "description": "Wooded lands rich in timber and game." }
-}
