@@ -56,7 +56,9 @@ function draw(still: boolean, top: boolean) {
 // ── messages
 export function toast(r: { t?: string; i?: string; bad?: 1 }) { if (!r.t) return; const e = h('div' + (r.bad ? '.bad' : ''), ic(r.i ?? (r.bad ? 'cross' : 'check')), h('span', r.t)); el.toast.append(e); while (el.toast.children.length > 3) el.toast.firstChild!.remove(); setTimeout(() => e.remove(), 2800); }
 export function tick(t: string) { const e = h('span', t); el.tick.append(e); while (el.tick.children.length > 3) el.tick.firstChild!.remove(); setTimeout(() => e.remove(), 2100); }
-export async function fade(f: () => void | Promise<void>) { el.fade.classList.add('on'); await new Promise(r => setTimeout(r, 230)); await f(); await new Promise(r => setTimeout(r, 60)); el.fade.classList.remove('on'); }
+let fades = 0; const dark = () => el.fade.classList.toggle('on', fades > 0);
+/** Taps are blocked for as long as any fade is running, so nothing can be opened twice. */
+export async function fade(f: () => void | Promise<void>) { fades++; dark(); try { await new Promise(r => setTimeout(r, 230)); await f(); dark(); await new Promise(r => setTimeout(r, 60)); } finally { fades--; dark(); } }
 let cardEl: HTMLElement | null = null; export const cardOpen = () => !!cardEl;
 export function dropCard() { cardEl?.remove(); cardEl = null; }
 export function card(c: Card, pick: (p: Pick) => void, mid = false) {
