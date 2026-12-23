@@ -74,5 +74,5 @@ export class Batch {
     for (let k = 0; k < 4; k++) (this.a[k].array as Float32Array).set(p.subarray(k * 4, k * 4 + 4), this.n * 4); this.n++;
   }
   end() { this.mesh.count = this.n; this.mesh.visible = this.n > 0; if (!this.n) return; for (const q of [this.mesh.instanceMatrix, ...this.a]) q.needsUpdate = true; }
-  dispose() { this.mesh.removeFromParent(); this.mesh.dispose(); this.mesh.geometry.dispose(); }
+  dispose() { this.mesh.removeFromParent(); this.mesh.dispose(); }
 }

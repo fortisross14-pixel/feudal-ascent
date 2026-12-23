@@ -119,7 +119,7 @@ export const TEMPER = ['Vain', 'Clever', 'Greedy', 'Timid', 'Warm', 'Proud'] as 
 export const TALK = [{ id: 'flatter', n: 'Flatter', s: 'diplomacy' as Skill }, { id: 'reason', n: 'Reason', s: 'scholarship' as Skill }, { id: 'bargain', n: 'Bargain', s: 'commerce' as Skill }, { id: 'press', n: 'Press', s: 'intrigue' as Skill }];
 export const TASTE: number[][] = [[1.7, 0.7, 1, 0.5], [0.6, 1.7, 1.1, 0.6], [0.9, 0.8, 1.8, 0.8], [1.1, 1, 0.7, 1.7], [1.4, 1.3, 0.6, 0.3], [1.3, 1, 0.5, 0.4]];
 export const KINGDOMS = [
-  { n: 'Orrendal', adj: 'Orrish', d: 'Green valleys, old oaks, older quarrels', c: 0x5d8a4a, c2: 0xe9d9a0, charge: 'c_oak', roof: 0xb4553a, roofD: 0x8a3b2b, wall: 0xf0e2c6, stone: 0xb9ae9c, stoneL: 0xd8cfbe, stoneD: 0x8b8175 },
+  { n: 'Orrendal', adj: 'Orrish', d: 'Green valleys, old oaks, older quarrels', c: 0x5d8a4a, c2: 0xe9d9a0, charge: 'c_oak', roof: 0x9c5f4a, roofD: 0x74443a, wall: 0xf0e2c6, stone: 0xb9ae9c, stoneL: 0xd8cfbe, stoneD: 0x8b8175 },
   { n: 'Vhalmoor', adj: 'Vhalmori', d: 'Black pines, deep mines, long winters', c: 0x4a6a96, c2: 0xdfe6ee, charge: 'c_wolf', roof: 0x4d5a6e, roofD: 0x3a4456, wall: 0xdcd6cc, stone: 0x8e9099, stoneL: 0xb2b5bd, stoneD: 0x6a6c77 },
   { n: 'Tessarine', adj: 'Tessarin', d: 'White walls, warm harbours, sharp ledgers', c: 0xc98a32, c2: 0xfaf0dc, charge: 'c_sun', roof: 0x2f8a86, roofD: 0x22696a, wall: 0xf8f0e2, stone: 0xcfc0a2, stoneL: 0xeadfc6, stoneD: 0xa8987a },
 ];

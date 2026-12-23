@@ -2,7 +2,7 @@
 import * as G from '../src/sim/game.ts';
 import { answer, nextCard } from '../src/sim/events.ts';
 import { autoBattle, autoDuel, autoTalk, joustOver, tilt } from '../src/sim/fights.ts';
-import { BIZ, BZ, GEAR, GR, JOBS, HAS, LESSONS, OFF, ROOMS, SI, SKILLS, TRACKS, type Skill } from '../src/sim/defs.ts';
+import { BIZ, BZ, GEAR, GR, JOBS, LESSONS, OFF, ROOMS, SI, SKILLS, TRACKS, type Skill } from '../src/sim/defs.ts';
 import { chance, pick, rf, rnd } from '../src/sim/rng.ts';
 export const tally: Record<string, number> = {}; const T = (k: string) => (tally[k] = (tally[k] ?? 0) + 1);
 export function settle(r: G.R | void, depth = 0): void {
@@ -15,7 +15,7 @@ const go = (a: G.Act[] , id: string) => { const x = a.find(q => q.id === id && !
 export function season() {
   const s0 = G.SE(), m = () => G.me(), d = () => G.D(); let guard = 0;
   while (G.SE() === s0 && !G.S.over && guard++ < 12) {
-    drain(); if (G.S.over) return; const pl = G.here(), B = [...HAS[pl.t], 'homes' as const];
+    drain(); if (G.S.over) return; const pl = G.here(), B = [...G.bldsOf(pl.id), 'homes' as const];
     if (chance(0.12)) for (const b of B) if (G.tourHere() && (b === 'yard' || b === 'barracks')) { go(G.acts(b), d().eq.horse ? 'tj' : 'tm'); break; }
     if (!d().homes.length && d().coin > G.plotPrice(0) + 25 && B.includes('hall')) settle(G.buyPlot(0));
     const h = G.homeHere(); if (h && chance(0.4)) { if (h.rooms.length >= h.w * h.h - 1 && h.plot < 3 && d().coin > G.plotPrice(h.plot + 1) * 1.6) G.enlarge(h); const r = ROOMS.filter(r => d().coin > r.price * 2 + 30 && !G.canBuild(h, r.id)); if (r.length) { const q = pick(r); out: for (let y = 0; y < h.h; y++) for (let x = 0; x < h.w; x++) if (G.free(h, x, y, q.w)) { G.build(h, q.id, x, y); T('room ' + q.id); break out; } } const i = Math.floor(rnd() * h.rooms.length); if (d().coin > G.upCost(h.rooms[i]) * 4) G.upgrade(h, i); go(G.roomActs(h, i), 'feast'); }
