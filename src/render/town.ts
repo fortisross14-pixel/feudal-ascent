@@ -22,7 +22,7 @@ const over = (a: Obb, b: Obb, pad = 0.5) => { const ax = (r: number): V2[] => [[
 interface Node { x: number; z: number; to: number[] }
 interface Walker { p: Person; b: Batch; x: number; z: number; ry: number; path: V2[]; wait: number; act: Act; act2: Act; sc: number; hd: number; seed: number; home: number; sp: number; talk?: number }
 export class Town implements View {
-  root = new THREE.Group(); cam; lim; sh = 34; anchors: Anchor[] = []; spots: Spot[] = []; tris = 0; id: number; private nodes: Node[] = []; walkers: Walker[] = []; me: Walker | null = null; private P = pose(); private box: Obb[] = []; private spin: [THREE.Mesh, number][] = []; private beasts: { b: Batch; a: { x: number; z: number; r: number; t: number; s: number; m: number }[]; hop: number }[] = []; private pose: Act | null = null;
+  root = new THREE.Group(); free?: boolean; cam; lim; sh = 34; anchors: Anchor[] = []; spots: Spot[] = []; tris = 0; id: number; private nodes: Node[] = []; walkers: Walker[] = []; me: Walker | null = null; private P = pose(); private box: Obb[] = []; private spin: [THREE.Mesh, number][] = []; private beasts: { b: Batch; a: { x: number; z: number; r: number; t: number; s: number; m: number }[]; hop: number }[] = []; private pose: Act | null = null;
   onBuilding: (b: Bld) => void = () => {}; onPerson: (p: Person) => void = () => {}; private bob: [THREE.Object3D, number][] = [];
   constructor(id: number) {
     this.id = id; const L = S.L[id], T = L.t, H = (n: number, k = 0) => hash(id * 131 + n, 40 + k), K = KINGDOMS[L.k], pal = kpal(L.k0), pals = [0, 1, 2, 3].map(i => kpal(L.k0, { wall: mixC(K.wall, [0xf2d9b0, 0xe8c8b0, 0xd9d8c0, 0xffffff][i], 0.5), roof: mixC(KINGDOMS[L.k0].roof, [0x8a5a3a, 0xc47a4a, 0x5a4a44, KINGDOMS[L.k0].roof][i], 0.28) }));

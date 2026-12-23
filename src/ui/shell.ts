@@ -1,0 +1,68 @@
+/** The frame around the world: status, dock, labels, sheets, cards and short messages. */
+import { Color, SRGBColorSpace as RGB, Vector3 } from 'three';
+import { SEASONS } from '../sim/defs.ts';
+import { D, S, SE, age, fmt, goalsNow, here, me, mine, routineName, standing, yearOf, type R } from '../sim/game.ts';
+import type { Card, Pick } from '../sim/events.ts';
+import type { Stage, View } from '../render/stage.ts';
+import type { Town } from '../render/town.ts';
+import type { WorldMap } from '../render/map.ts';
+import type { HomeView } from '../render/home.ts';
+import type { MirrorView } from '../render/arena.ts';
+import { snd } from '../audio.ts';
+import { bar, crest, h, hex, ic, type Kid } from './dom.ts';
+import { face } from './portrait.ts';
+export type Mode = 'title' | 'town' | 'map' | 'home' | 'mirror' | 'scene';
+export const app = { stage: null as unknown as Stage, ui: null as unknown as HTMLElement, mode: 'title' as Mode, busy: false, run: false, town: null as Town | null, map: null as WorldMap | null, home: null as HomeView | null, mirror: null as MirrorView | null, season: -1, hot: new Set<string>() };
+/** Filled by flow.ts, so the frame can call the game without knowing it. */
+export const on = { dock: (_: string) => {}, live: () => {}, tag: (_: string) => {}, place: () => {}, menu: () => {}, goal: () => {}, who: () => {}, closed: () => {} };
+export function theme(c1: number, c2: number) {
+  const s = document.documentElement.style, hs = { h: 0, s: 0, l: 0 }; new Color(c1).getHSL(hs, RGB); const C = (l: number, k: number) => '#' + new Color().setHSL(hs.h, Math.min(0.4, hs.s * k), l, RGB).getHexString(); s.setProperty('--p', C(0.135, 0.62)); s.setProperty('--p2', C(0.2, 0.52)); s.setProperty('--p3', C(0.29, 0.48)); new Color(c2).getHSL(hs, RGB); const gold = hs.l < 0.6 && hs.s > 0.35 ? c2 : 0xe6c060; s.setProperty('--a', hex(gold)); document.querySelector('meta[name=theme-color]')?.setAttribute('content', C(0.135, 0.62));
+}
+let el: Record<string, HTMLElement> = {};
+export function frame() {
+  const ui = app.ui; ui.replaceChildren(); el = {}; const add = (id: string, tag = 'div', a: any = {}) => (ui.append((el[id] = h(`${tag}#${id}`, a))), el[id]); add('tags'); add('top'); add('date', 'button', { tap: () => on.place() }); add('sums'); add('goal', 'button', { tap: () => on.goal() }); add('dock', 'nav'); add('go', 'button', { tap: () => on.live(), quiet: 1 }); add('tick'); add('play'); add('toast'); add('fade'); el.toast.setAttribute('role', 'status');
+}
+export const idle = () => !D().routine && D().coin < 300 && !me().off.length; let rects: [number, number, number, number][] = []; const measure = () => { rects = ['top', 'date', 'sums', 'goal', 'dock', 'go'].map(k => el[k].getBoundingClientRect()).filter(r => r.width).map(r => [r.left, r.top, r.right, r.bottom]); };
+const DOCK: [string, string, string][] = [['world', 'World', 'map'], ['self', 'Self', 'person'], ['family', 'Family', 'family'], ['home', 'Home', 'home'], ['realm', 'Realm', 'realm'], ['story', 'Story', 'chronicle']]; let coinWas = 0;
+export function hud() {
+  if (!el.top || app.mode === 'title') return; const p = me(), d = D(), H = S.H[d.h], s = SE(), g = goalsNow()[0], debt = d.debt.reduce((a, x) => a + x.a, 0);
+  el.top.replaceChildren(h('button#who', { tap: () => on.who(), 'aria-label': 'Your character' }, face(p), h('div', h('b', p.n), h('small', standing(p)), bar(p.hp / 100, p.hp < 35 ? 'bad' : 'good'))));
+  el.date.replaceChildren(ic(SEASONS[s % 4].toLowerCase()), h('span', h('b', here().n), h('small', `${SEASONS[s % 4]} ${yearOf(s)}, aged ${age(p)}`), bar((S.day % 30) / 30)));
+  el.sums.replaceChildren(h('button', { tap: () => on.dock('money'), 'aria-label': 'Coin' }, ic('coin'), h('span.num' + (d.coin < 5 || debt > d.coin ? '.down' : ''), fmt(d.coin))), h('button', { tap: () => on.dock('six'), 'aria-label': 'Prestige' }, ic('prestige'), h('span.num', fmt(Math.round(d.pre)))), h('button', { tap: () => on.dock('six'), 'aria-label': 'Influence' }, ic('influence'), h('span.num', fmt(Math.round(d.inf)))), h('button.sq', { tap: () => on.menu(), 'aria-label': 'Settings' }, ic('menu')));
+  if (g) { el.goal.style.display = ''; el.goal.replaceChildren(ic(g.i), h('span', h('b', g.n), bar(g.f()))); } else el.goal.style.display = 'none';
+  const vac = S.O.some(o => o.who < 0 && o.k === p.k && ['mayor', 'captain', 'guildmaster'].includes(o.kind) && app.hot.has('realm')), kids = Object.values(S.P).some(x => x.d === undefined && mine(x) && x.id !== p.id && x.id !== p.sp && age(x) >= 18 && age(x) < 34 && x.sp < 0); el.dock.replaceChildren(...DOCK.map(([k, n, i]) => h('button' + ((k === 'world' && app.mode === 'map') || (k === 'home' && app.mode === 'home') ? '.on' : ''), { tap: () => on.dock(k) }, ic(k === 'world' && app.mode === 'map' ? here().t : i), h('span', k === 'world' && app.mode === 'map' ? 'Return' : n), (k === 'realm' && vac) || (k === 'family' && kids) ? h('span.dot') : null)));
+  el.go.className = app.run ? 'run' : ''; el.go.replaceChildren(ic(app.run ? 'pause' : 'hourglass'), h('span', h('b', app.run ? 'Stop' : 'Live on'), h('small', idle() ? 'Find work first' : routineName()))); if (d.coin > coinWas + 3) snd.play('coin'); coinWas = d.coin;
+}
+// ── labels that follow buildings and towns
+interface Tag { e: HTMLElement; p: Vector3; pr: number; x: number; y: number; w: number; far?: boolean; big?: boolean } let tags: Tag[] = [], cull = 0, fresh = 1;
+export function setTags(l: { id: string; n: string; ic: string; p: Vector3; pr: number; cls?: string; far?: boolean; col?: number; tap?: 0 }[]) { el.tags.replaceChildren(); tags = l.map(t => { const e = h('button' + (t.cls ? '.' + t.cls.trim().split(/\s+/).join('.') : ''), { tap: () => on.tag(t.id), 'aria-label': t.n || t.id }, t.col !== undefined ? h('i.k', { css: `background:${hex(t.col)}` }) : null, t.ic ? ic(t.ic) : null, t.n && !t.cls?.includes('mini') ? h('span', t.n) : null); el.tags.append(e); return { e, p: t.p, pr: t.pr, x: 0, y: 0, w: 0, far: t.far }; }).sort((a, b) => b.pr - a.pr); for (const t of tags) t.w = t.e.offsetWidth; cull = 0; fresh = 1; }
+export function moveTags() {
+  if (!tags.length || app.mode === 'scene') return; const st = app.stage, R = st.w - st.inset.cr, B = st.h - st.inset.cb; for (const t of tags) { const s = st.screen(t.p); t.x = s.x; t.y = s.ok ? s.y : -999; t.e.style.transform = `translate(${Math.round(s.x - t.w / 2)}px,${Math.round(s.y - 40)}px)`; }
+  if (cull-- > 0) return; cull = 6; if (!--fresh) { fresh = 8; measure(); } const box: [number, number, number, number][] = [...rects]; for (const t of tags) { const a: [number, number, number, number] = [t.x - t.w / 2 - 3, t.y - 42, t.x + t.w / 2 + 3, t.y]; const ok = t.y > 20 && a[3] < B + 10 && a[0] > -30 && a[2] < R + 20 && !(t.far && st.dist > 74) && !box.some(b => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]); t.e.classList.toggle('see', ok); if (ok) box.push(a); }
+}
+// ── sheets
+export interface Sheet { t: Kid; sub?: Kid; i?: Kid; tabs?: [string, string][]; tab?: string; onTab?: (t: string) => void; body: Kid; foot?: Kid; wide?: boolean }
+let stack: { key: string; f: () => Sheet; keep?: () => void }[] = [], box: HTMLElement | null = null;
+export const sheetKey = () => stack.at(-1)?.key ?? '';
+export function open(key: string, f: () => Sheet, o: { root?: boolean; keep?: () => void } = {}) { if (o.root) stack = []; if (sheetKey() === key) stack.pop(); stack.push({ key, f, keep: o.keep }); snd.play('page'); draw(false, true); }
+export function back() { stack.pop(); if (stack.length) draw(false, true); else close(); }
+export function close(quiet = false) { const had = !!box; stack = []; box?.remove(); box = null; app.ui.classList.remove('open', 'wide'); app.stage.inset.r = app.stage.inset.b = 0; if (had && !quiet) on.closed(); }
+export const refresh = () => { if (box && stack.length) draw(true, false); };
+export const isOpen = () => !!box;
+function draw(still: boolean, top: boolean) {
+  const s = stack.at(-1)!.f(), was = box?.querySelector('.body')?.scrollTop ?? 0, first = !box; box?.remove(); box = h('aside#sheet' + (s.wide ? '.wide' : '') + (still || !first ? '.still' : ''), h('header', stack.length > 1 ? h('button.x', { tap: back, 'aria-label': 'Back' }, ic('back')) : null, s.i, h('div', h('h2', s.t), s.sub ? h('small', s.sub) : null), h('button.x', { tap: () => close(), 'aria-label': 'Close' }, ic('close'))), s.tabs ? h('div.tabs', s.tabs.map(([k, n]) => h('button' + (k === s.tab ? '.on' : ''), { tap: () => { s.onTab!(k); draw(true, true); } }, n))) : null, h('div.body', s.body), s.foot ? h('footer', s.foot) : null);
+  app.ui.insertBefore(box, el.play); if (!top) box.querySelector('.body')!.scrollTop = was; app.ui.classList.add('open'); app.ui.classList.toggle('wide', !!s.wide); const r = box.getBoundingClientRect(), port = innerHeight > innerWidth; app.stage.inset.r = port ? 0 : r.width + 12; app.stage.inset.b = port ? r.height + 8 : 0;
+}
+// ── messages
+export function toast(r: { t?: string; i?: string; bad?: 1 }) { if (!r.t) return; const e = h('div' + (r.bad ? '.bad' : ''), ic(r.i ?? (r.bad ? 'cross' : 'check')), h('span', r.t)); el.toast.append(e); while (el.toast.children.length > 3) el.toast.firstChild!.remove(); setTimeout(() => e.remove(), 2800); }
+export function tick(t: string) { const e = h('span', t); el.tick.append(e); while (el.tick.children.length > 3) el.tick.firstChild!.remove(); setTimeout(() => e.remove(), 2100); }
+export async function fade(f: () => void | Promise<void>) { el.fade.classList.add('on'); await new Promise(r => setTimeout(r, 230)); await f(); await new Promise(r => setTimeout(r, 60)); el.fade.classList.remove('on'); }
+let cardEl: HTMLElement | null = null; export const cardOpen = () => !!cardEl;
+export function dropCard() { cardEl?.remove(); cardEl = null; }
+export function card(c: Card, pick: (p: Pick) => void, mid = false) {
+  dropCard(); snd.play(c.mood === 'grand' ? 'grand' : c.mood === 'grave' ? 'bell' : c.mood === 'bad' ? 'bad' : c.mood === 'good' ? 'good' : 'page'); const m = c.mood === 'bad' || c.mood === 'grave' ? '.' + c.mood : '';
+  cardEl = h('div#card' + (mid ? '.mid' : ''), h('div.cd' + m, { role: 'dialog', 'aria-label': c.t }, h('div.hd', c.who ? face(c.who, 'lg') : ic(c.i), h('div', h('h2', c.t), h('p', c.d))), h('div.pk', c.ch.map((p, i) => h('button.row' + (c.ch.length === 1 || (i === 0 && !p.no && p.ic) ? '.a' : ''), { no: p.no, tap: () => { dropCard(); pick(p); } }, p.ic ? ic(p.ic) : null, h('div', h('b', p.n), p.no || p.sub ? h('small', p.no ?? p.sub) : null)))))); app.ui.append(cardEl);
+}
+export const playBox = () => el.play;
+export const note = (t: string, d: string, i: string, ok = 'Good', mood?: Card['mood']) => new Promise<void>(r => card({ t, d, i, mood, ch: [{ n: ok, run: () => {} }] }, () => r(), true));
+export const viewIs = (v: View) => app.stage.view === v; export { crest }; export type { R };

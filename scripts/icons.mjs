@@ -15,7 +15,7 @@ wealth:cash prestige:laurel-crown influence:puppet skills:skills legitimacy:wax-
 # nav/ui
 map:treasure-map person:character family:family-tree home:house realm:globe chronicle:book-cover menu:hamburger-menu sound:speaker soundoff:speaker-off music:musical-notes save:save close:health-normal@45 back:previous-button forward:next-button play:play-button pause:pause-button calendar:calendar travel:walking-boot news:newspaper star:round-star check:check-mark cross:cancel lock:padlock gift:present talk:conversation heart:hearts ring:big-diamond-ring baby:baby-face skull:death-skull tomb:tombstone dice:rolling-dices plus:health-normal move:move trash:trash-can up:up-card search:magnifying-glass flag:flying-flag crown:crown coin:two-coins bag:swap-bag scroll:scroll-unfurled quill:quill-ink bell:ringing-bell warning:hazard-sign hourglass:hourglass key:key chain:crossed-chains eye:eyeball handshake:shaking-hands spy:spy debt:receive-money
 # seasons
-spring:flowers summer:sun autumn:maple-leaf winter:snowflake-1
+spring:sprout summer:sun autumn:maple-leaf winter:snowflake-1
 # places
 city:elven-castle town:village castle:castle abbey:church village:huts-village port:harbor-dock mine:gold-mine fortress:military-fort
 # buildings
