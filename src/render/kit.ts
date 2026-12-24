@@ -32,6 +32,15 @@ export const shade = (a: number, k: number) => { const c = new THREE.Color(a); c
 
 const v = new THREE.Vector3(), nm = new THREE.Matrix3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(), T = new THREE.Vector3();
 /** Growable mesh builder. */
+/** Fewer triangles, same outline: points close together become one. Parts on different joints stay apart. */
+function thin(pos: number[], dat: number[], idx: number[], c: number): number[] {
+  const n = pos.length / 3, rep = new Uint32Array(n), m = new Map<number, number>(), o: number[] = [], done = new Set<number>();
+  for (let i = 0; i < n; i++) { const k = ((Math.round(pos[i * 3] / c) + 4096) * 8192 + Math.round(pos[i * 3 + 2] / c) + 4096) * 65536 + ((Math.round(pos[i * 3 + 1] / c) + 1024) & 2047) * 32 + (dat[i * 2] & 31), r = m.get(k); if (r === undefined) { m.set(k, i); rep[i] = i; } else rep[i] = r; }
+  for (let i = 0; i < idx.length; i += 3) { const a = rep[idx[i]], b = rep[idx[i + 1]], d = rep[idx[i + 2]]; if (a === b || b === d || a === d) continue; const lo = Math.min(a, b, d), hi = Math.max(a, b, d), k = lo * 4e10 + hi * 2e5 + (a + b + d - lo - hi); if (done.has(k)) continue; done.add(k); o.push(a, b, d); }
+  return o;
+}
+/** Swap in the stand-in while shadows are drawn. */
+export function shades(m: THREE.Mesh) { const s = m.geometry.userData.shade as [number, number] | undefined; if (!s) return; m.onBeforeShadow = (_r, _o, _c, _s, g) => (g as THREE.BufferGeometry).setDrawRange(s[0], s[1]); m.onAfterShadow = (_r, _o, _c, _s, g) => (g as THREE.BufferGeometry).setDrawRange(0, s[0]); }
 export class Build {
   pos: number[] = []; nor: number[] = []; col: number[] = []; dat: number[] = []; idx: number[] = []; bone = 0;
   private m = new THREE.Matrix4(); private st: THREE.Matrix4[] = [];
@@ -56,9 +65,11 @@ export class Build {
     C.set(hex); for (const q of [a, b, c]) { this.pos.push(q[0], q[1], q[2]); this.nor.push(x, y, z); this.col.push(C.r * k, C.g * k, C.b * k); this.dat.push(0, 0); } this.idx.push(i, i + 1, i + 2); return this;
   }
   get tris() { return this.idx.length / 3; }
-  geo(): THREE.BufferGeometry {
+  /** shade: how coarse a stand-in may cast its shadow. The stand-in shares the same points, tacked on after the real triangles. */
+  geo(shade = 0): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry(), A = (n: string, a: number[], k: number) => g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(a), k));
     A('position', this.pos, 3); A('normal', this.nor, 3); A('color', this.col, 3); A('aData', this.dat, 2);
-    g.setIndex(this.pos.length / 3 > 65535 ? new THREE.BufferAttribute(new Uint32Array(this.idx), 1) : new THREE.BufferAttribute(new Uint16Array(this.idx), 1)); g.computeBoundingSphere(); g.computeBoundingBox(); return g;
+    const full = this.idx.length, all = shade ? this.idx.concat(thin(this.pos, this.dat, this.idx, shade)) : this.idx; if (all.length > full) { g.userData.shade = [full, all.length - full]; g.setDrawRange(0, full); }
+    g.setIndex(new THREE.BufferAttribute(this.pos.length / 3 > 65535 ? new Uint32Array(all) : new Uint16Array(all), 1)); g.computeBoundingSphere(); g.computeBoundingBox(); return g;
   }
 }

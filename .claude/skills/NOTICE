@@ -13,3 +13,6 @@ Game engine, framework, and platform names referenced in this repository
 three.js, Babylon.js, Bevy, GameMaker, LÖVE, and MonoGame) are trademarks of
 their respective owners and are used for identification and descriptive purposes
 only. Their use does not imply any affiliation with or endorsement by those owners.
+
+The skills named threejs-* are from threejs-game-skills, Copyright (c) 2026 Majid Manzarpour, under the
+MIT License (see LICENSE-threejs-game-skills).

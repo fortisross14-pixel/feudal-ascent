@@ -1,6 +1,6 @@
 /** Renderer, camera, weather and time of day. One view is on stage at a time. */
 import * as THREE from 'three';
-import { CUT, U } from './mat.ts';
+import { CUT, EYE, U, look } from './mat.ts';
 import type { Hero } from './hero.ts';
 export interface Anchor { id: string; p: THREE.Vector3; n: string; ic: string; hot?: boolean; kind?: string }
 export interface View {
@@ -51,9 +51,11 @@ export class Stage {
   setQuality(q: number) { this.quality = q; this.r.setPixelRatio(Math.min(devicePixelRatio || 1, [1, 1.5, 2][q])); const z = [1024, 1536, 2048][q]; if (this.sun.shadow.mapSize.x !== z) { this.sun.shadow.mapSize.set(z, z); this.sun.shadow.map?.dispose(); (this.sun.shadow as any).map = null; } this.ft = []; this.grace = 2.5; this.resize(); this.onQuality(q); }
   resize() { this.w = innerWidth; this.h = innerHeight; this.r.setSize(this.w, this.h, false); this.cam.aspect = this.w / this.h; this.cam.updateProjectionMatrix(); }
   show(v: View, snap = true) {
-    if (this.view && this.view !== v) { this.scene.remove(this.view.root); if (!this.view.hold) this.view.dispose?.(); } this.view = v; CUT.on = false; this.lead = null; this.scene.add(v.root); if (v.you) { v.cam.x = v.you.x; v.cam.z = v.you.z; } const c = v.cam, port = this.h > this.w ? 1.28 : 1; Object.assign(this.goal, { x: c.x, y: c.y ?? 0, z: c.z, yaw: c.yaw, pitch: c.pitch, dist: Math.min(v.lim.max, c.dist * port) }); this.vel.x = this.vel.z = 0;
+    if (this.view && this.view !== v) { this.scene.remove(this.view.root); if (!this.view.hold) this.view.dispose?.(); } this.view = v; this.near = null; CUT.on = false; this.lead = null; this.scene.add(v.root); if (v.you) { v.cam.x = v.you.x; v.cam.z = v.you.z; } const c = v.cam, port = this.h > this.w ? 1.28 : 1; Object.assign(this.goal, { x: c.x, y: c.y ?? 0, z: c.z, yaw: c.yaw, pitch: c.pitch, dist: Math.min(v.lim.max, c.dist * port) }); this.vel.x = this.vel.z = 0;
     if (snap) { this.look.set(c.x, c.y ?? 0, c.z); this.yaw = c.yaw; this.pitch = c.pitch; this.dist = this.goal.dist; } const f = this.scene.fog as THREE.Fog; [f.near, f.far] = v.fog ?? [90, 260]; (WATER.uniforms.uFog.value as THREE.Vector2).set(f.near, f.far); this.sky.visible = !v.indoor; this.grace = 2.5; this.ft = [];
   }
+  /** Lean in on your own hands at work. Holds the distance; null lets the camera go back where the player had it. */
+  near: number | null = null;
   /** Move the camera's subject; the player can always pull it back. */
   focus(x: number, z: number, dist?: number, y = 0) { this.goal.x = x; this.goal.z = z; this.goal.y = y; if (dist) this.goal.dist = dist; this.vel.x = this.vel.z = 0; }
   private applyMood(dt: number) {
@@ -68,11 +70,11 @@ export class Stage {
     this.t += dt; U.uT.value = this.t; const g = this.goal, v = this.view, k = 1 - Math.exp(-dt * g.rate); if (!v) return;
     if (this.vel.x || this.vel.z) { g.x += this.vel.x * dt; g.z += this.vel.z * dt; const q = Math.exp(-dt * 5); this.vel.x *= q; this.vel.z *= q; if (Math.hypot(this.vel.x, this.vel.z) < 0.05) this.vel.x = this.vel.z = 0; }
     if (this.lead && v.you) { this.leadT -= dt; if (this.leadT <= 0) { this.leadT = 0.09; v.lead?.(this.ray(this.lead.x, this.lead.y)); } }
-    const L = v.lim; if (v.you) { g.x = v.you.x; g.z = v.you.z; g.y = v.cam.y ?? 0; } g.x = Math.max(L.x0 ?? -L.x, Math.min(L.x, g.x)); if (v.you) { const e = g.dist * Math.tan((this.cam.fov * Math.PI) / 360) * this.cam.aspect * 0.55; g.x = Math.max(v.you.x - e, Math.min(v.you.x + e, g.x)); } g.z = Math.max(L.z0 ?? -L.z, Math.min(L.z, g.z)); if (v.you) g.z += this.cam.aspect > 1 ? (v.lift ?? 0) : v.lift ? 1.1 : 0; g.dist = Math.max(L.min, Math.min(L.max, g.dist)); g.pitch = Math.max(L.pmin ?? 0.35, Math.min(L.pmax ?? 1.25, g.pitch));
-    this.look.x += (g.x - this.look.x) * k; this.look.y += (g.y - this.look.y) * k; this.look.z += (g.z - this.look.z) * k; this.yaw += (g.yaw - this.yaw) * k; this.pitch += (g.pitch - this.pitch) * k; this.dist += (g.dist - this.dist) * k;
+    const L = v.lim; if (v.you) { g.x = v.you.x; g.z = v.you.z; g.y = v.cam.y ?? 0; } g.x = Math.max(L.x0 ?? -L.x, Math.min(L.x, g.x)); if (v.you) { const e = g.dist * Math.tan((this.cam.fov * Math.PI) / 360) * this.cam.aspect * 0.55; g.x = Math.max(v.you.x - e, Math.min(v.you.x + e, g.x)); } g.z = Math.max(L.z0 ?? -L.z, Math.min(L.z, g.z)); if (v.you) g.z += this.cam.aspect > 1 ? (v.lift ?? 0) : v.lift ? 1.1 : 0; g.dist = Math.max(L.min, Math.min(L.max, g.dist)); const gd = this.near && v.you ? this.near : g.dist; if (this.near && v.you) { g.x = v.you.x; g.z = v.you.z + this.near * 0.07; g.y = 0.5; } g.pitch = Math.max(L.pmin ?? 0.35, Math.min(L.pmax ?? 1.25, g.pitch));
+    this.look.x += (g.x - this.look.x) * k; this.look.y += (g.y - this.look.y) * k; this.look.z += (g.z - this.look.z) * k; this.yaw += (g.yaw - this.yaw) * k; this.pitch += (g.pitch - this.pitch) * k; this.dist += (gd - this.dist) * k;
     const c = this.cam, cp = Math.cos(this.pitch); c.position.set(this.look.x + Math.sin(this.yaw) * cp * this.dist, this.look.y + Math.sin(this.pitch) * this.dist, this.look.z + Math.cos(this.yaw) * cp * this.dist); if (this.shake > 0.001) { const s = this.shake * this.shake * this.dist * 0.018; c.position.x += Math.sin(this.t * 47) * s; c.position.y += Math.sin(this.t * 61) * s; this.shake = Math.max(0, this.shake - dt * 1.8); } c.lookAt(this.look);
     const I = this.inset, ik = 1 - Math.exp(-dt * 7); I.cr += (I.r - I.cr) * ik; I.cb += (I.b - I.cb) * ik; if (I.cr > 0.5 || I.cb > 0.5) c.setViewOffset(this.w, this.h, I.cr / 2, I.cb / 2, this.w, this.h); else if (c.view?.enabled) c.clearViewOffset();
-    this.applyMood(dt); v.update(this.t, dt); const q = U.uCut.value; if (CUT.on && !v.indoor) { c.updateMatrixWorld(); const e = CUT.p.clone().applyMatrix4(c.matrixWorldInverse); q.set(e.x, e.y, e.z, 2.7); } else q.w = 0;
+    this.applyMood(dt); look(c); EYE.on = true; v.update(this.t, dt); EYE.on = false; const q = U.uCut.value; if (CUT.on && !v.indoor) { c.updateMatrixWorld(); const e = CUT.p.clone().applyMatrix4(c.matrixWorldInverse); q.set(e.x, e.y, e.z, 2.7); } else q.w = 0;
   }
   render(ms: number) {
     this.frame++; this.r.shadowMap.autoUpdate = this.quality > 0 || this.frame % 3 === 0; if (!this.r.shadowMap.autoUpdate) this.r.shadowMap.needsUpdate = false; this.r.render(this.scene, this.cam);

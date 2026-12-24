@@ -77,3 +77,4 @@ button.row:active:not([aria-disabled=true]){background:var(--p3)}
 
 .row .r .w{display:block;min-width:96px;text-align:right}
 @media (orientation:portrait),(max-width:760px){#title .lives{grid-template-columns:1fr;gap:9px}#title .slot{min-height:84px}}@media (max-height:480px){#title{padding-top:14px;padding-bottom:14px}#title h1{font-size:54px}#title p{display:none}#title .slot{min-height:78px;padding:9px 48px 9px 12px}#title .slot>.crest{width:36px;height:36px}#title .slot b{font-size:19px}#title .slot small{font-size:14.5px}}
+.fly{position:absolute;z-index:29;pointer-events:none!important;font-size:30px;color:var(--a);filter:drop-shadow(0 2px 2px #0007)}

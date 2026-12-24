@@ -1,7 +1,8 @@
 /** You: the one figure the player steers, and the marks that keep you easy to find. */
 import * as THREE from 'three';
 import { act, pose, type Act } from './figure.ts';
-import { Batch, CUT } from './mat.ts';
+import { Batch, CUT, U } from './mat.ts';
+import { Flecks } from './scene.ts';
 import { part } from './kit.ts';
 import { figure } from './figure.ts';
 import { headOf, lookOf, sizeOf } from './looks.ts';
@@ -17,8 +18,12 @@ export class Hero {
   constructor(root: THREE.Object3D, nav: Nav, p: Person, x: number, z: number) {
     this.root = root; this.nav = nav; this.p = p; [this.x, this.z] = nav.near(x, z); this.b = new Batch(root, figure(lookOf(p)), 1); this.look = JSON.stringify(lookOf(p)); const H = S.H[D().h], bright = (c: number) => { const k = new THREE.Color(c), h = { h: 0, s: 0, l: 0 }; k.getHSL(h); return k.setHSL(h.h, Math.max(h.s, 0.35), Math.max(h.l, 0.55)).getHex(); };
     this.ring = new THREE.Mesh(RING, flat(0xffe08a, 0.95)); this.disc = new THREE.Mesh(DISC, flat(bright(H.c1), 0.4)); this.gem = new THREE.Mesh(GEM, flat(0xffe08a, 1, true)); this.gem.renderOrder = 9; this.goal = new THREE.Mesh(RING, flat(0xfff4d0, 0.9)); this.goal.visible = false; this.arrow = new THREE.Mesh(ARROW, flat(0xffd24a, 1, true)); this.arrow.renderOrder = 10; this.arrow.visible = false;
-    this.dots = new THREE.InstancedMesh(DOT, flat(0xffe9a8, 0.9), 40); this.dots.frustumCulled = false; this.dots.count = 0; root.add(this.ring, this.disc, this.gem, this.goal, this.arrow, this.dots);
+    this.dots = new THREE.InstancedMesh(DOT, flat(0xffe9a8, 0.9), 40); this.dots.frustumCulled = false; this.dots.count = 0; this.fx = new Flecks(root, 64); root.add(this.ring, this.disc, this.gem, this.goal, this.arrow, this.dots);
   }
+  fx: Flecks; /** Set while working by hand: 0 to 1 through one swing, struck at about two thirds. */ swing: number | null = null; private land = 0; dusty = true;
+  /** The blow lands: sparks, chips, clods or dust, by trade. */
+  strike(a: string, ok: boolean, n = 0) { this.land = 0.55; const x = this.x + Math.sin(this.ry) * 0.62, z = this.z + Math.cos(this.ry) * 0.62, f = this.fx, m = ok ? 1 + n * 0.35 : 0.35, c = (k: number) => Math.round(k * m);
+    if (a === 'hammer') { f.burst(x, 0.95, z, c(16), 3.6, 0xffb43c, 0.75, 8, 1.2); if (ok) f.burst(x, 0.95, z, c(6), 2, 0xfff0c0, 1, 6, 1.5); } else if (a === 'chop') f.burst(x, 0.7, z, c(12), 2.8, 0xd9a55c, 1.3, 9, 1.2); else if (a === 'dig') f.burst(x, 0.15, z, c(12), 2.3, 0x6b4a30, 1.5, 9, 1.4); else if (a === 'write') f.burst(x, 1.1, z, c(7), 0.9, 0xf6ecd2, 0.9, 2, 1); else if (a === 'pray') f.burst(x, 1.1, z, c(8), 0.8, 0xffe08a, 0.8, 1, 1.6); else f.burst(x, 0.15, z, c(9), 1.7, a === 'drill' ? 0xe0c27a : 0xc9b48c, 1.3, 5, 1); }
   get moving() { return this.path.length > 0; }
   /** Walk there; then do something. A new order cancels the last. */
   go(x: number, z: number, then: (() => void) | null = null, mark = true) { const q = this.nav.path(this.x, this.z, x, z); this.path = q; this.then = then; if (!q.length && then) { this.then = null; queueMicrotask(then); } this.a = 'idle'; if (mark && q.length) { const e = q[q.length - 1]; this.goal.position.set(e[0], 0.07, e[1]); this.gt = 0; } }
@@ -36,12 +41,16 @@ export class Hero {
   dress() { const l = lookOf(this.p, { armed: this.armed }), k = JSON.stringify(l); if (k === this.look) return; this.look = k; this.b.dispose(); this.b = new Batch(this.root, figure(l), 1); }
   /** Put a tool in the hand while working. */
   hold(tool?: string) { const l = lookOf(this.p); if (tool) l.weapon = tool; const k = JSON.stringify(l); if (k === this.look) return; this.look = k; this.b.dispose(); this.b = new Batch(this.root, figure(l), 1); }
+  private beat(a: Act, t: number, dt: number) { this.fx.update(dt); if (this.land > 0) { this.land += dt * 1.6; if (this.land >= 1) this.land = this.swing = 0; else this.swing = this.land; } const h = this.swing; if (h === null) return act(this.P, a, t, 0, 1); if (a === 'hammer') return act(this.P, a, h / 1.25, 0, 1); if (a === 'chop' || a === 'dig') return act(this.P, a, h / 0.95, 0, 1); if (a === 'drill') return act(this.P, 'strike', t, h < 0.55 ? (h / 0.55) * 0.38 : 0.38 + ((h - 0.55) / 0.45) * 0.62, 1); return act(this.P, a, t, 0, 1); }
+  /** Raise the arm in time with the ring. */
+  wind(k: number) { if (!this.land) this.swing = 0.55 * k; }
+  rest() { this.swing = null; this.land = 0; }
   update(t: number, dt: number, base = 0) {
     let a = this.a, v = 0; if (this.path.length) { const far = this.path.reduce((s, q, i) => s + Math.hypot(q[0] - (i ? this.path[i - 1][0] : this.x), q[1] - (i ? this.path[i - 1][1] : this.z)), 0); v = far > 3.2 ? 6 : 3.1; a = far > 3.2 ? 'run' : 'walk'; let go = v * dt; this.walked += go; while (go > 0 && this.path.length) { const [tx, tz] = this.path[0], dx = tx - this.x, dz = tz - this.z, d = Math.hypot(dx, dz); if (d <= go) { this.x = tx; this.z = tz; go -= d; this.path.shift(); } else { this.x += (dx / d) * go; this.z += (dz / d) * go; const g = Math.atan2(dx, dz); let q = g - this.ry; q = ((((q + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) - Math.PI; this.ry += q * Math.min(1, dt * 13); go = 0; } }
-      this.foot -= dt; if (this.foot < 0) { this.foot = a === 'run' ? 0.29 : 0.42; this.onStep(); } if (!this.path.length) { a = 'idle'; const f = this.then; this.then = null; if (f) queueMicrotask(f); } }
-    const s = sizeOf(this.p), y = act(this.P, a, t, 0, 1); this.P[13] *= headOf(this.p); this.b.begin(); this.b.put(this.x, base + y * s, this.z, this.ry, s, 1, this.P); this.b.end(); this.tip.set(this.x, base + 1.95 * s, this.z);
+      this.foot -= dt; if (this.foot < 0) { this.foot = a === 'run' ? 0.29 : 0.42; this.onStep(); if (this.dusty && a === 'run') this.fx.burst(this.x - Math.sin(this.ry) * 0.2, base + 0.08, this.z - Math.cos(this.ry) * 0.2, 3, 0.7, U.uSnow.value > 0.5 ? 0xeef4ff : 0xcdb68c, 1.5, 2.6, 0.7); } if (!this.path.length) { a = 'idle'; const f = this.then; this.then = null; if (f) queueMicrotask(f); } }
+    const s = sizeOf(this.p), y = this.beat(a, t, dt); this.P[13] *= headOf(this.p); this.b.begin(); this.b.put(this.x, base + y * s, this.z, this.ry, s, 1, this.P); this.b.end(); this.tip.set(this.x, base + 1.95 * s, this.z);
     this.ring.position.set(this.x, base + 0.05, this.z); this.disc.position.set(this.x, base + 0.045, this.z); const q = 1 + Math.sin(t * 3) * 0.05; this.ring.scale.set(q, 1, q); this.gem.position.set(this.x, base + 2.12 * s + Math.sin(t * 3) * 0.07, this.z); this.gem.rotation.y = t * 1.6;
-    this.gt += dt; this.goal.visible = this.gt < 0.6 || (this.path.length > 0 && this.gt < 30); const e = Math.min(1, this.gt / 0.35), k = 1.5 - 0.7 * e; this.goal.scale.set(k, 1, k); (this.goal.material as THREE.MeshBasicMaterial).opacity = this.path.length ? 0.85 : Math.max(0, 0.9 - this.gt * 1.6);
+    this.ring.visible = this.disc.visible = this.gem.visible = this.swing === null; this.gt += dt; this.goal.visible = this.gt < 0.6 || (this.path.length > 0 && this.gt < 30); const e = Math.min(1, this.gt / 0.35), k = 1.5 - 0.7 * e; this.goal.scale.set(k, 1, k); (this.goal.material as THREE.MeshBasicMaterial).opacity = this.path.length ? 0.85 : Math.max(0, 0.9 - this.gt * 1.6);
     if (this.to) { this.arrow.position.set(this.to.x, this.to.y + Math.abs(Math.sin(t * 3.4)) * 0.45, this.to.z); this.arrow.rotation.y = Math.sin(t * 1.5) * 0.18; this.tt -= dt; if (this.tt <= 0) { this.tt = 0.45; this.trail(); } } CUT.on = true; CUT.p.set(this.x, base + 0.95, this.z); void this.seat;
   }
 }

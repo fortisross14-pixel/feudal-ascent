@@ -16,7 +16,7 @@ const UNDER: Record<string, 'none' | 'trim' | 'all'> = { h_hood: 'none', h_great
 const cache = new Map<string, THREE.BufferGeometry>();
 export function figure(l: Look): THREE.BufferGeometry {
   const key = JSON.stringify(l); let g = cache.get(key); if (g) return g;
-  g = buildFigure(l).geo(); cache.set(key, g); if (cache.size > 260) { const k = cache.keys().next().value!; cache.get(k)!.dispose(); cache.delete(k); } return g;
+  g = buildFigure(l).geo(0.07); cache.set(key, g); if (cache.size > 260) { const k = cache.keys().next().value!; cache.get(k)!.dispose(); cache.delete(k); } return g;
 }
 export function buildFigure(l: Look): Build {
   const b = new Build(), s = l.f ? '_f' : '_m', dark = new THREE.Color(l.skin).multiplyScalar(0.8).lerp(new THREE.Color(0xa8483c), 0.35).getHex();
