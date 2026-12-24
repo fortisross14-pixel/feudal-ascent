@@ -6,7 +6,7 @@ export interface Anchor { id: string; p: THREE.Vector3; n: string; ic: string; h
 export interface View {
   root: THREE.Group; cam: { x: number; z: number; y?: number; yaw: number; pitch: number; dist: number }; lim: { x: number; z: number; x0?: number; z0?: number; min: number; max: number; pmin?: number; pmax?: number }; sh: number; free?: boolean; anchors?: Anchor[]; indoor?: boolean; snow?: number; fog?: [number, number];
   /** When there is somebody to steer, the camera goes with them and a finger means "walk here". */
-  you?: Hero | null; lead?(ray: THREE.Ray): void; /** Kept in memory while a room is being visited. */ hold?: boolean;
+  you?: Hero | null; /** Look a little past them. */ lift?: number; lead?(ray: THREE.Ray): void; /** Kept in memory while a room is being visited. */ hold?: boolean;
   update(t: number, dt: number): void; tap?(ray: THREE.Ray): void; dispose?(): void;
 }
 const C = (h: number) => new THREE.Color(h);
@@ -68,7 +68,7 @@ export class Stage {
     this.t += dt; U.uT.value = this.t; const g = this.goal, v = this.view, k = 1 - Math.exp(-dt * g.rate); if (!v) return;
     if (this.vel.x || this.vel.z) { g.x += this.vel.x * dt; g.z += this.vel.z * dt; const q = Math.exp(-dt * 5); this.vel.x *= q; this.vel.z *= q; if (Math.hypot(this.vel.x, this.vel.z) < 0.05) this.vel.x = this.vel.z = 0; }
     if (this.lead && v.you) { this.leadT -= dt; if (this.leadT <= 0) { this.leadT = 0.09; v.lead?.(this.ray(this.lead.x, this.lead.y)); } }
-    const L = v.lim; if (v.you) { g.x = v.you.x; g.z = v.you.z; g.y = v.cam.y ?? 0; } g.x = Math.max(L.x0 ?? -L.x, Math.min(L.x, g.x)); g.z = Math.max(L.z0 ?? -L.z, Math.min(L.z, g.z)); g.dist = Math.max(L.min, Math.min(L.max, g.dist)); g.pitch = Math.max(L.pmin ?? 0.35, Math.min(L.pmax ?? 1.25, g.pitch));
+    const L = v.lim; if (v.you) { g.x = v.you.x; g.z = v.you.z; g.y = v.cam.y ?? 0; } g.x = Math.max(L.x0 ?? -L.x, Math.min(L.x, g.x)); if (v.you) { const e = g.dist * Math.tan((this.cam.fov * Math.PI) / 360) * this.cam.aspect * 0.55; g.x = Math.max(v.you.x - e, Math.min(v.you.x + e, g.x)); } g.z = Math.max(L.z0 ?? -L.z, Math.min(L.z, g.z)); if (v.you) g.z += this.cam.aspect > 1 ? (v.lift ?? 0) : v.lift ? 1.1 : 0; g.dist = Math.max(L.min, Math.min(L.max, g.dist)); g.pitch = Math.max(L.pmin ?? 0.35, Math.min(L.pmax ?? 1.25, g.pitch));
     this.look.x += (g.x - this.look.x) * k; this.look.y += (g.y - this.look.y) * k; this.look.z += (g.z - this.look.z) * k; this.yaw += (g.yaw - this.yaw) * k; this.pitch += (g.pitch - this.pitch) * k; this.dist += (g.dist - this.dist) * k;
     const c = this.cam, cp = Math.cos(this.pitch); c.position.set(this.look.x + Math.sin(this.yaw) * cp * this.dist, this.look.y + Math.sin(this.pitch) * this.dist, this.look.z + Math.cos(this.yaw) * cp * this.dist); if (this.shake > 0.001) { const s = this.shake * this.shake * this.dist * 0.018; c.position.x += Math.sin(this.t * 47) * s; c.position.y += Math.sin(this.t * 61) * s; this.shake = Math.max(0, this.shake - dt * 1.8); } c.lookAt(this.look);
     const I = this.inset, ik = 1 - Math.exp(-dt * 7); I.cr += (I.r - I.cr) * ik; I.cb += (I.b - I.cb) * ik; if (I.cr > 0.5 || I.cb > 0.5) c.setViewOffset(this.w, this.h, I.cr / 2, I.cb / 2, this.w, this.h); else if (c.view?.enabled) c.clearViewOffset();

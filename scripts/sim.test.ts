@@ -1,7 +1,8 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import * as G from '../src/sim/game.ts';
 import { CARDS } from '../src/sim/events.ts';
-import { drain, season } from './bot.ts';
+import { drain, season, settle } from './bot.ts';
+import * as Q from '../src/sim/errands.ts';
 import { ROLES } from '../src/sim/world.ts';
 import { GEAR, JOBS, OFF, PLACES, ROADS, ROOMS, SI } from '../src/sim/defs.ts';
 const start = (i: number, seed = 100 + i) => G.begin({ n: 'Test', f: i % 2 === 1, k: i % 3, look: G.face(i % 3, i % 2 === 1), house: 'Tester', c1: 0x335577, c2: 0xffffff, ch: 'c_star', bg: G.BACK[i % 6].id, seed });
@@ -17,3 +18,10 @@ test('every card can be drawn and answered', () => { start(0); const x = G.nearB
 test('a save comes back the same', () => { start(4); for (let i = 0; i < 12; i++) season(); const a = G.dump(); G.load(JSON.parse(a)); season(); const b = G.dump(); G.load(JSON.parse(a)); season(); assert.equal(G.dump(), b); });
 for (let i = 0; i < 6; i++) test(`sixty years as a ${G.BACK[i].n.toLowerCase()}`, () => { start(i, 700 + i); for (let q = 0; q < 240 && !G.S.over; q++) { season(); if (q % 20 === 0) sane(); } drain(); if (!G.S.over) { assert.ok(G.D().done.length >= 6, 'goals ' + G.D().done.length); } });
 test('names and rules are complete', () => { assert.equal(new Set(GEAR.map(g => g.id)).size, GEAR.length); assert.ok(ROOMS.length >= 18); for (const k of ['king', 'duke', 'count', 'baron']) assert.ok(OFF[k].her); });
+test('a rented bed costs coin each season, and buying land ends it', () => { start(0); const d = G.D(); d.coin = 500; assert.ok(G.takeRoom(0).i); assert.equal(G.upkeep().rent, d.rent!.c); assert.ok(G.lodging()); assert.ok(d.stat.rented); G.leaveRoom(); assert.equal(G.upkeep().rent, 0); G.takeRoom(1); d.coin = 9999; G.buyPlot(0); assert.equal(G.lodging(), undefined); });
+test('every kind of errand can be asked, done and paid', () => {
+  const done = new Set<string>(); for (let i = 0; i < 60; i++) { start(i % 6, 900 + i); const d = G.D(); d.stat.errand = i % 4 ? 1 : 0; d.coin = 300; for (const e of [...Q.offers()]) { assert.ok(Q.ask(e) && e.coin > 0 && !/nobody|undefined/.test(Q.ask(e)), Q.ask(e)); if (Q.accept(e).bad) continue; const by = G.live(e.by)!, c0 = d.coin, r0 = by.rel; if (e.k === 'afar') { G.me().at = e.tp!; assert.equal(Q.got('afar'), e); Q.finish(e); G.me().at = e.p; } else { if (e.k === 'bring') d.goods[e.g!] += e.n!; if (e.k === 'lost') Q.got('lost'); if (e.k === 'hens') for (let n = 0; n < 3; n++) Q.got('hens'); const who = !e.ready && e.to && ['letter', 'talk'].includes(e.k) ? G.live(e.to)! : by; assert.equal(Q.stepAt(who), e, e.k); settle(Q.step(e, who)); if (e.ready && Q.mineE().includes(e)) settle(Q.step(e, by)); } assert.ok(!Q.mineE().includes(e), e.k); if (d.coin > c0) { done.add(e.k); assert.ok(by.rel > r0); } } drain(); }
+  assert.equal(done.size, 7, [...done].join());
+});
+test('errands lapse with the seasons', () => { start(1); const e = Q.offers()[0]; Q.accept(e); for (let i = 0; i < 4 && !G.S.over; i++) season(); Q.stale(); assert.ok(!Q.mineE().includes(e)); });
+test('every beginning can find work and something cheap to buy', () => { for (let bg = 0; bg < 6; bg++) for (let k = 0; k < 3; k++) for (const f of [false, true]) { G.begin({ n: 'Test', f, k, look: G.face(k, f), house: 'Tester', c1: 1, c2: 2, ch: 'c_star', bg: G.BACK[bg].id, seed: 40 + bg }); const B = G.bldsOf(G.me().at) as string[]; assert.ok(GEAR.some(g => B.includes(g.at) && G.usable(g) && !G.barred(g) && !G.D().inv.includes(g.id) && g.price <= 12 && (g.ch ?? 0) >= 0 && ((g.ch ?? 0) + (g.df ?? 0) + (g.st ?? 0) > 0 || !!g.sk)), G.here().n); assert.ok(JOBS.some(j => B.includes(j.b) && G.jobPay(j) > 1), 'work in ' + G.here().n); } });

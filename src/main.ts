@@ -8,7 +8,7 @@ import { Stage } from './render/stage.ts';
 import { snd } from './audio.ts';
 import { app, frame, moveTags } from './ui/shell.ts';
 import { drawFaces } from './ui/portrait.ts';
-import { act, cfg, saveCfg, wire } from './ui/flow.ts';
+import { act, cfg, inside, saveCfg, setView, wire } from './ui/flow.ts';
 import { to } from './ui/pages.ts';
 import { title } from './ui/create.ts';
 import * as G from './sim/game.ts';
@@ -16,4 +16,4 @@ await Promise.all([loadKit(), document.fonts.load('700 20px Almendra'), document
 app.ui = document.getElementById('ui')!; const st = (app.stage = new Stage(document.getElementById('gl') as HTMLCanvasElement)); if (cfg.q >= 0) { st.lockQ = true; st.setQuality(cfg.q); } saveCfg(); wire(); to.title = title; frame(); title();
 addEventListener('pointerdown', () => snd.start(), { capture: true }); addEventListener('contextmenu', e => e.preventDefault()); addEventListener('gesturestart', e => e.preventDefault());
 let last = performance.now(); const loop = (n: number) => { const ms = n - last; last = n; const dt = Math.min(0.06, ms / 1000); if (app.mode === 'title') st.goal.yaw += dt * 0.035; for (let i = (window as any).fast ?? 1; i > 0; i--) st.step(dt); drawFaces(st); st.render(ms); moveTags(); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
-const b = document.getElementById('boot')!; b.style.opacity = '0'; setTimeout(() => b.remove(), 600); (window as any).ready = 1; if (import.meta.env.DEV) (window as any).dev = { G, app, act };
+const b = document.getElementById('boot')!; b.style.opacity = '0'; setTimeout(() => b.remove(), 600); (window as any).ready = 1; if (import.meta.env.DEV) (window as any).dev = { G, app, act, inside, setView };
