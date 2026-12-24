@@ -1,10 +1,12 @@
 /** One shared look: warm lambert, baked shade, lamplight at night, and a jointed rig in the vertex shader. */
 import * as THREE from 'three';
-export const U = { uT: { value: 0 }, uNight: { value: 0 }, uSnow: { value: 0 }, uWind: { value: 1 }, uRim: { value: new THREE.Color(0xffd9a8) } };
+/** Anything standing between the camera and the player turns to a fine mesh, so you never lose yourself behind a roof. */
+export const CUT = { on: false, p: new THREE.Vector3() };
+export const U = { uCut: { value: new THREE.Vector4() }, uT: { value: 0 }, uNight: { value: 0 }, uSnow: { value: 0 }, uWind: { value: 1 }, uRim: { value: new THREE.Color(0xffd9a8) } };
 /** Bones. People: 0 torso, 1 head, 2/3 right upper and fore arm, 4/5 left, 6/7 right thigh and shin, 8/9 left. Horse: 11-14 legs, 15 neck. World: 20 flag, 21 wheel, 22 foliage. */
 export const B = { torso: 0, head: 1, armR: 2, foreR: 3, armL: 4, foreL: 5, legR: 6, shinR: 7, legL: 8, shinL: 9, hFR: 11, hFL: 12, hBR: 13, hBL: 14, neck: 15, flag: 20, spin: 21, leaf: 22 } as const;
 const RIG = /* glsl */`
-attribute vec2 aData; uniform float uT, uWind; varying float vGlow; varying float vUp;
+attribute vec2 aData; uniform float uT, uWind; varying float vGlow; varying float vUp; varying float vWall;
 #ifdef RIG
 attribute vec4 iA, iB, iC, iD; varying float vFlash;
 void rx(inout vec3 p, inout vec3 n, vec3 o, float a){ float s = sin(a), c = cos(a); p -= o; p.yz = vec2(p.y*c + p.z*s, p.z*c - p.y*s); p += o; n.yz = vec2(n.y*c + n.z*s, n.z*c - n.y*s); }
@@ -40,9 +42,9 @@ export function lit(o: MatOpt = {}): THREE.MeshLambertMaterial {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + RIG)
       .replace('#include <beginnormal_vertex>', `vec3 objectNormal = vec3(normal); vec3 P0 = vec3(position); ${o.rig ? 'rig(P0, objectNormal);' : ''}`)
-      .replace('#include <begin_vertex>', 'vec3 transformed = P0; sway(transformed); vGlow = aData.y; vUp = objectNormal.y;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uNight, uSnow, uT; uniform vec3 uRim; varying float vGlow, vUp;${o.rig ? 'varying float vFlash;' : ''}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>\n${o.rig ? '' : 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.9,.94,1.), smoothstep(.45,.8,vUp)*uSnow*step(vGlow,.1));'}`)
+      .replace('#include <begin_vertex>', 'vec3 transformed = P0; sway(transformed); vGlow = aData.y; vUp = objectNormal.y; vWall = aData.x > 22.5 ? 0. : smoothstep(.3,.6,(modelMatrix*vec4(transformed,1.)).y);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uNight, uSnow, uT; uniform vec3 uRim; varying float vGlow, vUp, vWall; uniform vec4 uCut;${o.rig ? 'varying float vFlash;' : ''}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${o.rig ? '' : 'if (uCut.w > .01 && vWall > .5) { vec3 q = -vViewPosition; float k = dot(q,uCut.xyz)/dot(uCut.xyz,uCut.xyz); if (k > 0. && k < .965) { float e = length(q - uCut.xyz*k)/(uCut.w*(.35+.65*k)); float n = fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); if (n > smoothstep(.62,1.,e)*1.02 + .06) discard; } }'}\n${o.rig ? '' : 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.9,.94,1.), smoothstep(.45,.8,vUp)*uSnow*step(vGlow,.1));'}`)
       .replace('#include <opaque_fragment>', `
       if (vGlow > 1.5) outgoingLight = diffuseColor.rgb*(1.5 + .35*sin(uT*9.)*sin(uT*5.3)); else if (vGlow > .5) outgoingLight = mix(outgoingLight*.55, diffuseColor.rgb*1.7, uNight);
       { float f = 1. - abs(dot(normalize(vViewPosition), normalize(normal))); outgoingLight += uRim*diffuseColor.rgb*pow(f, 3.)*${(o.rim ?? (o.rig ? 0.5 : 0.12)).toFixed(2)}*(1. - .6*uNight); }
@@ -53,7 +55,7 @@ export function lit(o: MatOpt = {}): THREE.MeshLambertMaterial {
 }
 export function depth(rig: boolean): THREE.MeshDepthMaterial {
   const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); m.defines = { ...(rig ? { RIG: 1 } : { WORLD: 1 }), DEPTH_PACKING: 3201 };
-  m.onBeforeCompile = s => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + RIG).replace('#include <begin_vertex>', `vec3 transformed = vec3(position); vec3 nn = vec3(0.,1.,0.); ${rig ? 'rig(transformed, nn);' : ''} sway(transformed); vGlow = 0.; vUp = 0.;`); };
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + RIG).replace('#include <begin_vertex>', `vec3 transformed = vec3(position); vec3 nn = vec3(0.,1.,0.); ${rig ? 'rig(transformed, nn);' : ''} sway(transformed); vGlow = 0.; vUp = 0.; vWall = 0.;`); };
   m.customProgramCacheKey = () => 'dep' + (rig ? 1 : 0); return m;
 }
 export const RIGMAT = lit({ rig: true }), RIGDEP = depth(true), WORLD = lit(), WORLDDEP = depth(false);

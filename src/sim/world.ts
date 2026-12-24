@@ -18,6 +18,7 @@ export interface Captive { id: number; since: number; price: number; why: string
 export interface Dyn {
   h: number; coin: number; pre: number; inf: number; leg: number; men: number; mor: number; inv: string[]; eq: Partial<Record<Slot, string>>; homes: Home[]; home: number; biz: Holding[]; debt: { a: number; r: number; s: number }[]; goods: number[]; paid: number[];
   claims: Claim[]; caps: Captive[]; rep: number[]; routine: { t: 'job' | 'lesson' | 'rest'; id: string } | null; done: string[]; gen: number; stat: Record<string, number>; heir: number; sides: Record<string, number>;
+  /** A rented bed: where, a room (0) or a cottage (1), and what it costs each season. */ rent?: { p: number; k: 0 | 1; c: number }; /** How far the first-day lessons have got; missing once they are over. */ tut?: number; errs?: Errand[]; offers?: { p: number; s: number; l: Errand[] };
 }
 export interface Log { s: number; t: string; i: string; big?: 1; me?: 1; k?: number }
 export interface Ev { id: string; a?: any }
@@ -217,3 +218,5 @@ export function power(h: number): number { let w = 0; for (const o of S.O) if (o
 export function houses(k: number) { const o: { h: House; p: number }[] = [], seen = new Set<number>(); for (const p of people()) { if (seen.has(p.h)) continue; const H = S.H[p.h]; if ((H.st < 1 && p.h !== S.D?.h) || (p.h === S.D?.h ? me().k : p.k) !== k) continue; seen.add(p.h); o.push({ h: H, p: power(p.h) }); } return o.sort((a, b) => b.p - a.p); }
 export const priceBase = (pl: Place, g: number, base: number) => { const id = GOODS[g]; let m = (GT[pl.t][id] ?? 1) * pl.pr[g]; if (pl.ev && pl.ev.g === g) m *= pl.ev.m; if (pl.war > SE()) m *= id === 'grain' || id === 'iron' || id === 'herbs' ? 1.45 : 1.05; if (id === 'wool' && pl.k === 1) m *= 1.2; if (id === 'spice' && pl.k === 1) m *= 1.25; if (id === 'timber' && pl.k === 1) m *= 0.8; if (id === 'wine' && pl.k === 2) m *= 0.8; return base * m; };
 export { JOBS, hash, rnd };
+/** Something somebody in the street needs doing. at: who or where it leads. n: how many, got: how many so far. */
+export interface Errand { id: number; k: 'letter' | 'bring' | 'lost' | 'hens' | 'talk' | 'afar' | 'brawl'; by: number; p: number; to?: number; tp?: number; g?: number; n?: number; got?: number; coin: number; till: number; ready?: 1 }

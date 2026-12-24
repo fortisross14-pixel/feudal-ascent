@@ -1,9 +1,12 @@
 /** Renderer, camera, weather and time of day. One view is on stage at a time. */
 import * as THREE from 'three';
-import { U } from './mat.ts';
+import { CUT, U } from './mat.ts';
+import type { Hero } from './hero.ts';
 export interface Anchor { id: string; p: THREE.Vector3; n: string; ic: string; hot?: boolean; kind?: string }
 export interface View {
   root: THREE.Group; cam: { x: number; z: number; y?: number; yaw: number; pitch: number; dist: number }; lim: { x: number; z: number; x0?: number; z0?: number; min: number; max: number; pmin?: number; pmax?: number }; sh: number; free?: boolean; anchors?: Anchor[]; indoor?: boolean; snow?: number; fog?: [number, number];
+  /** When there is somebody to steer, the camera goes with them and a finger means "walk here". */
+  you?: Hero | null; lead?(ray: THREE.Ray): void; /** Kept in memory while a room is being visited. */ hold?: boolean;
   update(t: number, dt: number): void; tap?(ray: THREE.Ray): void; dispose?(): void;
 }
 const C = (h: number) => new THREE.Color(h);
@@ -32,7 +35,7 @@ export const WATER = new THREE.ShaderMaterial({ transparent: true, uniforms: { u
 export class Stage {
   r: THREE.WebGLRenderer; scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(30, 1, 0.5, 900); sun = new THREE.DirectionalLight(0xffffff, 3); hemi = new THREE.HemisphereLight(0xffffff, 0x888888, 1.2); sky: THREE.Mesh; view: View | null = null;
   w = 1; h = 1; season = 0; tod = 0; todGo = 0; todRate = 0.35; quality = 2; t = 0; lockQ = false; shake = 0; still = false; inset = { r: 0, b: 0, cr: 0, cb: 0 };
-  look = new THREE.Vector3(); yaw = 0; pitch = 0.8; dist = 40; goal = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0.8, dist: 40, rate: 5 }; vel = { x: 0, z: 0 }; private ft: number[] = []; private grace = 3; private frame = 0; private snow = 0; private flakes: THREE.Points; onTap: () => void = () => {}; onQuality: (q: number) => void = () => {};
+  look = new THREE.Vector3(); yaw = 0; pitch = 0.8; dist = 40; goal = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0.8, dist: 40, rate: 5 }; vel = { x: 0, z: 0 }; private ft: number[] = []; private grace = 3; private frame = 0; private snow = 0; private flakes: THREE.Points; locked = () => false; onTap: () => void = () => {}; onQuality: (q: number) => void = () => {};
   constructor(canvas: HTMLCanvasElement) {
     const r = (this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false })); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
     const sh = this.sun.shadow; this.sun.castShadow = true; sh.mapSize.set(2048, 2048); sh.bias = -0.0006; sh.normalBias = 0.04; sh.radius = 2; sh.intensity = 0.82; this.scene.add(this.sun, this.sun.target, this.hemi); this.scene.fog = new THREE.Fog(0xffffff, 90, 260);
@@ -48,7 +51,7 @@ export class Stage {
   setQuality(q: number) { this.quality = q; this.r.setPixelRatio(Math.min(devicePixelRatio || 1, [1, 1.5, 2][q])); const z = [1024, 1536, 2048][q]; if (this.sun.shadow.mapSize.x !== z) { this.sun.shadow.mapSize.set(z, z); this.sun.shadow.map?.dispose(); (this.sun.shadow as any).map = null; } this.ft = []; this.grace = 2.5; this.resize(); this.onQuality(q); }
   resize() { this.w = innerWidth; this.h = innerHeight; this.r.setSize(this.w, this.h, false); this.cam.aspect = this.w / this.h; this.cam.updateProjectionMatrix(); }
   show(v: View, snap = true) {
-    if (this.view && this.view !== v) { this.scene.remove(this.view.root); this.view.dispose?.(); } this.view = v; this.scene.add(v.root); const c = v.cam, port = this.h > this.w ? 1.28 : 1; Object.assign(this.goal, { x: c.x, y: c.y ?? 0, z: c.z, yaw: c.yaw, pitch: c.pitch, dist: Math.min(v.lim.max, c.dist * port) }); this.vel.x = this.vel.z = 0;
+    if (this.view && this.view !== v) { this.scene.remove(this.view.root); if (!this.view.hold) this.view.dispose?.(); } this.view = v; CUT.on = false; this.lead = null; this.scene.add(v.root); if (v.you) { v.cam.x = v.you.x; v.cam.z = v.you.z; } const c = v.cam, port = this.h > this.w ? 1.28 : 1; Object.assign(this.goal, { x: c.x, y: c.y ?? 0, z: c.z, yaw: c.yaw, pitch: c.pitch, dist: Math.min(v.lim.max, c.dist * port) }); this.vel.x = this.vel.z = 0;
     if (snap) { this.look.set(c.x, c.y ?? 0, c.z); this.yaw = c.yaw; this.pitch = c.pitch; this.dist = this.goal.dist; } const f = this.scene.fog as THREE.Fog; [f.near, f.far] = v.fog ?? [90, 260]; (WATER.uniforms.uFog.value as THREE.Vector2).set(f.near, f.far); this.sky.visible = !v.indoor; this.grace = 2.5; this.ft = [];
   }
   /** Move the camera's subject; the player can always pull it back. */
@@ -64,11 +67,12 @@ export class Stage {
   step(dt: number) {
     this.t += dt; U.uT.value = this.t; const g = this.goal, v = this.view, k = 1 - Math.exp(-dt * g.rate); if (!v) return;
     if (this.vel.x || this.vel.z) { g.x += this.vel.x * dt; g.z += this.vel.z * dt; const q = Math.exp(-dt * 5); this.vel.x *= q; this.vel.z *= q; if (Math.hypot(this.vel.x, this.vel.z) < 0.05) this.vel.x = this.vel.z = 0; }
-    const L = v.lim; g.x = Math.max(L.x0 ?? -L.x, Math.min(L.x, g.x)); g.z = Math.max(L.z0 ?? -L.z, Math.min(L.z, g.z)); g.dist = Math.max(L.min, Math.min(L.max, g.dist)); g.pitch = Math.max(L.pmin ?? 0.35, Math.min(L.pmax ?? 1.25, g.pitch));
+    if (this.lead && v.you) { this.leadT -= dt; if (this.leadT <= 0) { this.leadT = 0.09; v.lead?.(this.ray(this.lead.x, this.lead.y)); } }
+    const L = v.lim; if (v.you) { g.x = v.you.x; g.z = v.you.z; g.y = v.cam.y ?? 0; } g.x = Math.max(L.x0 ?? -L.x, Math.min(L.x, g.x)); g.z = Math.max(L.z0 ?? -L.z, Math.min(L.z, g.z)); g.dist = Math.max(L.min, Math.min(L.max, g.dist)); g.pitch = Math.max(L.pmin ?? 0.35, Math.min(L.pmax ?? 1.25, g.pitch));
     this.look.x += (g.x - this.look.x) * k; this.look.y += (g.y - this.look.y) * k; this.look.z += (g.z - this.look.z) * k; this.yaw += (g.yaw - this.yaw) * k; this.pitch += (g.pitch - this.pitch) * k; this.dist += (g.dist - this.dist) * k;
     const c = this.cam, cp = Math.cos(this.pitch); c.position.set(this.look.x + Math.sin(this.yaw) * cp * this.dist, this.look.y + Math.sin(this.pitch) * this.dist, this.look.z + Math.cos(this.yaw) * cp * this.dist); if (this.shake > 0.001) { const s = this.shake * this.shake * this.dist * 0.018; c.position.x += Math.sin(this.t * 47) * s; c.position.y += Math.sin(this.t * 61) * s; this.shake = Math.max(0, this.shake - dt * 1.8); } c.lookAt(this.look);
     const I = this.inset, ik = 1 - Math.exp(-dt * 7); I.cr += (I.r - I.cr) * ik; I.cb += (I.b - I.cb) * ik; if (I.cr > 0.5 || I.cb > 0.5) c.setViewOffset(this.w, this.h, I.cr / 2, I.cb / 2, this.w, this.h); else if (c.view?.enabled) c.clearViewOffset();
-    this.applyMood(dt); v.update(this.t, dt);
+    this.applyMood(dt); v.update(this.t, dt); const q = U.uCut.value; if (CUT.on && !v.indoor) { c.updateMatrixWorld(); const e = CUT.p.clone().applyMatrix4(c.matrixWorldInverse); q.set(e.x, e.y, e.z, 2.7); } else q.w = 0;
   }
   render(ms: number) {
     this.frame++; this.r.shadowMap.autoUpdate = this.quality > 0 || this.frame % 3 === 0; if (!this.r.shadowMap.autoUpdate) this.r.shadowMap.needsUpdate = false; this.r.render(this.scene, this.cam);
@@ -76,17 +80,20 @@ export class Stage {
   }
   screen(p: THREE.Vector3): { x: number; y: number; ok: boolean } { const v = p.clone().project(this.cam); return { x: (v.x * 0.5 + 0.5) * this.w, y: (0.5 - v.y * 0.5) * this.h, ok: v.z < 1 }; }
   ray(x: number, y: number) { const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2((x / this.w) * 2 - 1, 1 - (y / this.h) * 2), this.cam); return r.ray; }
-  /** One finger pans, two pinch and turn. Mouse: drag, wheel, right-drag to turn. */
+  lead: { x: number; y: number } | null = null; private leadT = 0;
+  /** With somebody to steer: tap to walk, hold to keep walking, two fingers zoom and turn. On the map: one finger pans. Mouse: wheel zooms, right-drag turns. */
   private input(el: HTMLElement) {
+    let hold = 0;
     const P = new Map<number, { x: number; y: number }>(); let moved = 0, pd = 0, pa = 0, last = 0, rb = false;
     const pan = (dx: number, dy: number) => { const g = this.goal, s = (2 * Math.tan((this.cam.fov * Math.PI) / 360) * this.dist) / this.h, sy = s / Math.max(0.35, Math.sin(this.pitch)), c = Math.cos(this.yaw), n = Math.sin(this.yaw); g.x += -dx * s * c - dy * sy * n; g.z += dx * s * n - dy * sy * c; return s; };
-    el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); P.set(e.pointerId, { x: e.clientX, y: e.clientY }); rb = e.button === 2; if (P.size === 1) moved = 0; this.vel.x = this.vel.z = 0; pd = 0; last = performance.now(); });
+    for (const n of ['touchstart', 'touchend']) el.addEventListener(n, e => e.preventDefault(), { passive: false }); // or the browser also clicks whichever button is nearest
+    el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); P.set(e.pointerId, { x: e.clientX, y: e.clientY }); rb = e.button === 2; if (P.size === 1) moved = 0; this.vel.x = this.vel.z = 0; pd = 0; last = performance.now(); clearTimeout(hold); this.lead = null; if (P.size === 1 && !rb && this.view?.you) { const id = e.pointerId; hold = window.setTimeout(() => { const p = P.get(id); if (p && P.size === 1 && this.view?.you && !this.locked()) { this.lead = { ...p }; this.leadT = 0; moved = 99; this.onTap(); } }, 260); } });
     el.addEventListener('pointermove', e => {
       const p = P.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; moved += Math.abs(dx) + Math.abs(dy); const v = this.view; if (!v || moved < 7) return; this.goal.rate = 18;
-      if (P.size === 1) { if (v.free === false) return; if (rb) { this.goal.yaw -= dx * 0.006; this.goal.pitch += dy * 0.004; return; } const s = pan(dx, dy), n = performance.now(), q = Math.max(8, n - last) / 1000; last = n; this.vel.x = (-dx * s) / q * 0.35; this.vel.z = (-dy * s) / q * 0.35; if (this.yaw) { this.vel.x = this.vel.z = 0; } }
-      else if (P.size === 2) { const [a, b] = [...P.values()], d = Math.hypot(a.x - b.x, a.y - b.y), an = Math.atan2(b.y - a.y, b.x - a.x); if (pd) { this.goal.dist *= pd / d; let k = an - pa; if (k > Math.PI) k -= Math.PI * 2; if (k < -Math.PI) k += Math.PI * 2; if (v.free !== false) this.goal.yaw += k; } pd = d; pa = an; pan(dx / 2, dy / 2); }
+      if (P.size === 1) { if (rb && v.free !== false && v.you) { this.goal.yaw -= dx * 0.006; this.goal.pitch += dy * 0.004; return; } if (v.you) { if (moved > 16 && !this.lead && !this.locked()) { this.lead = { x: p.x, y: p.y }; this.leadT = 0; this.onTap(); } if (this.lead) { this.lead.x = p.x; this.lead.y = p.y; } return; } if (v.free === false) return; if (rb) { this.goal.yaw -= dx * 0.006; this.goal.pitch += dy * 0.004; return; } const s = pan(dx, dy), n = performance.now(), q = Math.max(8, n - last) / 1000; last = n; this.vel.x = (-dx * s) / q * 0.35; this.vel.z = (-dy * s) / q * 0.35; if (this.yaw) { this.vel.x = this.vel.z = 0; } }
+      else if (P.size === 2) { this.lead = null; clearTimeout(hold); const [a, b] = [...P.values()], d = Math.hypot(a.x - b.x, a.y - b.y), an = Math.atan2(b.y - a.y, b.x - a.x); if (pd) { this.goal.dist *= pd / d; let k = an - pa; if (k > Math.PI) k -= Math.PI * 2; if (k < -Math.PI) k += Math.PI * 2; if (v.free !== false) this.goal.yaw += k; } pd = d; pa = an; if (!v.you) pan(dx / 2, dy / 2); }
     });
-    const up = (e: PointerEvent) => { if (!P.delete(e.pointerId)) return; pd = 0; this.goal.rate = 6; if (P.size === 0 && moved < 9 && e.type === 'pointerup') { this.vel.x = this.vel.z = 0; this.onTap(); this.view?.tap?.(this.ray(e.clientX, e.clientY)); } };
+    const up = (e: PointerEvent) => { if (!P.delete(e.pointerId)) return; pd = 0; clearTimeout(hold); if (this.lead) { this.lead = null; this.view?.you?.stop(); } this.goal.rate = 6; if (P.size === 0 && moved < 9 && e.type === 'pointerup') { this.vel.x = this.vel.z = 0; this.onTap(); if (!this.view?.you || !this.locked()) this.view?.tap?.(this.ray(e.clientX, e.clientY)); } };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('contextmenu', e => e.preventDefault()); el.addEventListener('wheel', e => { e.preventDefault(); this.goal.dist *= Math.exp(e.deltaY * 0.0012); }, { passive: false }); addEventListener('resize', () => this.resize());
   }
 }
