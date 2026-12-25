@@ -12,16 +12,20 @@ export function settle(r: G.R | void, depth = 0): void {
 }
 export function drain() { let c, n = 0; while (!G.S.over && (c = nextCard()) && n++ < 30) { T('ev ' + c.ev.id); const o = c.card.ch.filter(x => !x.no); if (!o.length) throw new Error('no way out of ' + c.ev.id); settle(answer(c.ev, chance(0.65) ? o[0] : pick(o))); } }
 const go = (a: G.Act[] , id: string) => { const x = a.find(q => q.id === id && !q.no); if (!x) return false; T('act ' + id.split(':')[0]); settle(x.run()); drain(); return true; };
+/** How much of life is skipped rather than lived by hand. */
+const AUTO = +(process.env.AUTO ?? 0.3);
 export function season() {
   const s0 = G.SE(), m = () => G.me(), d = () => G.D(); let guard = 0;
-  while (G.SE() === s0 && !G.S.over && guard++ < 12) {
+  while (G.SE() === s0 && !G.S.over && guard++ < 60) {
+    if (d().hr >= 18) { settle(G.sleep(G.myBed() ? 'bed' : d().coin > 3 ? (G.pay(1), 'bed') : 'rough')); drain(); continue; } if (d().need[1] < 45) for (const b of ['hearth', 'let', 'tavern', 'market', 'farm'] as const) { if (b === 'hearth' ? !G.homeHere() : b === 'let' ? !G.lodging() : !G.bldsOf(m().at).includes(b)) continue; const e = G.meals(b).find(x => !x.no); if (e) { settle(e.run()); T('ate'); break; } }
+    if (!d().rent && !G.homeHere() && d().coin > G.rentCost(0) + 6) settle(G.takeRoom(0)); if (chance(AUTO)) { d().fill = m().hp < 45 ? 'rest' : 'job'; settle(G.autoDay()); drain(); continue; }
     drain(); if (G.S.over) return; const pl = G.here(), B = [...G.bldsOf(pl.id), 'homes' as const];
-    if (chance(0.12)) for (const b of B) if (G.tourHere() && (b === 'yard' || b === 'barracks')) { go(G.acts(b), d().eq.horse ? 'tj' : 'tm'); break; }
+    if (chance(0.06)) for (const b of B) if (G.tourHere() && (b === 'yard' || b === 'barracks')) { go(G.acts(b), d().eq.horse ? 'tj' : 'tm'); break; }
     if (!d().homes.length && d().coin > G.plotPrice(0) + 25 && B.includes('hall')) settle(G.buyPlot(0));
-    const h = G.homeHere(); if (h && chance(0.4)) { if (h.rooms.length >= h.w * h.h - 1 && h.plot < 3 && d().coin > G.plotPrice(h.plot + 1) * 1.6) G.enlarge(h); const r = ROOMS.filter(r => d().coin > r.price * 2 + 30 && !G.canBuild(h, r.id)); if (r.length) { const q = pick(r); out: for (let y = 0; y < h.h; y++) for (let x = 0; x < h.w; x++) if (G.free(h, x, y, q.w)) { G.build(h, q.id, x, y); T('room ' + q.id); break out; } } const i = Math.floor(rnd() * h.rooms.length); if (d().coin > G.upCost(h.rooms[i]) * 4) G.upgrade(h, i); go(G.roomActs(h, i), 'feast'); }
-    if (chance(0.3)) { const g = GEAR.filter(g => B.includes(g.at) && G.usable(g) && d().coin > g.price * 2.2 && (!d().eq[g.slot] || GR[d().eq[g.slot]!].tier < g.tier) && !d().inv.includes(g.id)); if (g.length) { const x = pick(g); G.buyGear(x.id); T('gear ' + x.id); } }
+    const h = G.homeHere(); if (h && chance(0.12)) { if (h.rooms.length >= h.w * h.h - 1 && h.plot < 3 && d().coin > G.plotPrice(h.plot + 1) * 1.6) G.enlarge(h); const r = ROOMS.filter(r => d().coin > r.price * 2 + 30 && !G.canBuild(h, r.id)); if (r.length) { const q = pick(r); out: for (let y = 0; y < h.h; y++) for (let x = 0; x < h.w; x++) if (G.free(h, x, y, q.w)) { G.build(h, q.id, x, y); T('room ' + q.id); break out; } } const i = Math.floor(rnd() * h.rooms.length); if (d().coin > G.upCost(h.rooms[i]) * 4) G.upgrade(h, i); go(G.roomActs(h, i), 'feast'); }
+    if (chance(0.1)) { const g = GEAR.filter(g => B.includes(g.at) && G.usable(g) && d().coin > g.price * 2.2 && (!d().eq[g.slot] || GR[d().eq[g.slot]!].tier < g.tier) && !d().inv.includes(g.id)); if (g.length) { const x = pick(g); G.buyGear(x.id); T('gear ' + x.id); } }
     for (const b of B) for (const id of G.holdings(b)) if (BZ[id].at.includes(pl.t) && d().coin > G.bizPrice(id) * 1.25 && chance(0.4)) go(G.acts(b), 'biz:' + id); for (const b of d().biz) if (d().coin > 3 * BZ[b.k].price * (0.55 + b.lv * 0.3)) settle(G.ownBiz(b.id)[0].no ? undefined : G.ownBiz(b.id)[0].run());
-    if (m().sp < 0 && chance(0.5)) { const c = G.nearBy().filter(p => p.f !== m().f && G.maySpouse(m(), p) && G.age(p) < 42).sort((a, b) => b.love - a.love || b.st - a.st)[0]; if (c) { if (c.love > 62) { T('propose'); go(G.personActs(c), 'propose'); } else go(G.personActs(c), 'court'); continue; } }
+    if (m().sp < 0 && chance(0.5)) { const c = G.nearBy().filter(p => p.f !== m().f && G.maySpouse(m(), p) && G.age(p) < 42).sort((a, b) => b.love - a.love || b.st - a.st)[0]; if (c) { if (c.love > 62) { T('propose'); go(G.personActs(c), 'propose'); } else { const A = G.personActs(c); if (!go(A, 'talk') && !go(A, 'court') && !go(A, 'gift')) settle(G.sleep('bed')); if (chance(0.5)) go(G.personActs(c), 'court'); } continue; } }
     if (chance(0.15)) { const k = G.people().filter(p => G.mine(p) && p.id !== m().id && p.sp < 0 && G.age(p) >= 18 && p.role !== 'monk'); if (k.length) { const c = pick(k), l = G.suitors(c).filter(x => x.goal < 160); if (l.length) { T('match'); settle(G.matchScene(c, l[0].p, 0)); drain(); } } }
     if (chance(0.3)) for (const o of G.S.O) if (o.who < 0 && o.k === m().k) for (const p of [m(), ...G.people().filter(x => G.mine(x) && x.id !== m().id)]) if (!G.seekBlock(o, p)) { T('seek ' + o.kind); settle(G.seek(o, p)); drain(); break; }
     if (chance(0.1)) for (const c of G.claims(m())) { const o = G.S.O[c.o]; if (G.myArmy() > G.theirArmy(o) * 0.9) { T('claim arms ' + o.kind); settle(G.claimArms(c)); drain(); break; } }
@@ -29,7 +33,7 @@ export function season() {
     if (chance(0.1) && d().coin < 400 || (chance(0.03))) { const t = G.S.L.filter(l => l.k === m().k && l.id !== pl.id && G.daysTo(l.id) < 6); if (t.length && !G.homeHere()) { settle(G.travel(pick(t).id)); drain(); continue; } }
     const js = JOBS.filter(j => B.includes(j.b)).map(j => ({ j, v: G.jobPay(j) + G.learnRate(m(), j.s, j.diff) * 1.6 + (j.tr && G.rk(m(), j.tr) >= 0 ? 3 : 0) })).sort((a, b) => b.v - a.v);
     if (chance(0.18) && d().coin > 40) { const l = B.flatMap(b => LESSONS[b] ?? []).filter(l => l[0] === js[0]?.j.s || l[0] === 'diplomacy'); if (l.length) { const q = pick(l); settle(G.lesson(q[0], q[1], q[2])); drain(); continue; } }
-    if (m().hp < 45 && chance(0.4)) settle(G.rest()); else if (js.length) settle(G.work(js[0].j.id)); else settle(G.rest()); drain();
+    if (m().hp < 45 && chance(0.4)) settle(G.sleep('bed')); else if (js.length && d().hr <= 18 && d().need[0] >= 12) settle(G.work(js[0].j.id)); else settle(G.sleep('bed')); drain();
   }
 }
 if (process.argv[1]?.endsWith('bot.ts')) {

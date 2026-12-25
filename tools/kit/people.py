@@ -11,23 +11,55 @@ def skull(p,f):
         rows.append(r)
     rows=[r+[r[0]] for r in rows]; p.sheet(rows,'skin',0); bmesh.ops.remove_doubles(p.bm,verts=p.bm.verts,dist=1e-4); return p
 def head(n, f):
+    """Skull, neck and ears only. Eyes, brows, nose and mouth are parts of their own, so no two people need share them."""
     h=P(n,reach=.09,angle=75); w=.158 if f else .163
     skull(h,f); h.lathe([(.062 if f else .078,1.23),(.05 if f else .064,1.3),(.054 if f else .068,1.4)],'skin',14,1,.95)
     for s in (1,-1):
         h.ell((s*w,HY-.016,-.008),(.017,.036,.026),'skin',seg=8,rings=6,rot=R(y=s*.35)); h.ell((s*(w+.011),HY-.016,.0),(.007,.02,.013),'lip',seg=6,rings=4)
-        k=1.14 if f else 1
-        h.ell((s*.064,HY+.008,.1405),(.034*k,.0385*k,.019),'white',seg=12,rings=8,rot=R(y=s*.3)); h.ell((s*.061,HY+.007,.155),(.0215*k,.027*k,.0085),'iris',seg=11,rings=7,rot=R(y=s*.26)); h.ell((s*.06,HY+.008,.1612),(.0125*k,.017*k,.0045),'dark',seg=9,rings=6,rot=R(y=s*.2)); h.ell((s*.0535,HY+.019,.1655),(.0055,.0065,.002),'white',seg=6,rings=4)
-        h.sheet([[(s*x,HY+.008+y*k,z),(s*x*1.01,HY+.008+y*k+(.011 if f else .013),z-.004)] for x,y,z in ((.027,.022,.1525),(.045,.035,.156),(.066,.039,.154),(.089,.031,.1435),(.104,.014,.13))],'dark' if f else 'skin',.007)
-        if f: h.tube([(s*.098,HY+.032,.135),(s*.115,HY+.043,.128)],[.005,.0015],'dark',4)
-        t=.0065 if f else .011; h.tube([(s*.03,HY+.07,.1545),(s*.062,HY+(.084 if f else .079),.153),(s*.1,HY+.068,.131)],[t*.85,t,t*.35],'hair',6,.6)
-    if f: h.tube([(-.034,HY-.093,.147),(-.013,HY-.0925,.1585),(0,HY-.0955,.1598),(.013,HY-.0925,.1585),(.034,HY-.093,.147)],[.0015,.0078,.0065,.0078,.0015],'lip',6,.7).tube([(-.024,HY-.099,.1515),(0,HY-.107,.1575),(.024,HY-.099,.1515)],[.0015,.0085,.0015],'lip',6,.7)
-    else: h.tube([(-.043,HY-.094,.1465),(-.02,HY-.102,.1565),(0,HY-.104,.159),(.02,HY-.102,.1565),(.043,HY-.094,.1465)],[.0015,.005,.006,.005,.0015],'lip',6,.7)
 head('head_m',0); head('head_f',1)
+# eyes: k size, ky height, lid thickness and drop, lashes
+def eyes(n,k=1,ky=1,lid=.007,drop=0,lash=False,up=0,iris=1,occ=('head_m',)):
+    h=P(n,occ=occ,reach=.09,angle=75)
+    for s in (1,-1):
+        h.ell((s*.064,HY+.008,.1405),(.034*k,.0385*k*ky,.019),'white',seg=12,rings=8,rot=R(y=s*.3)); h.ell((s*.061,HY+.007,.155),(.0215*k*iris,.027*k*iris*min(1,ky*1.06),.0085),'iris',seg=11,rings=7,rot=R(y=s*.26)); h.ell((s*.06,HY+.008,.1612),(.0125*k*iris,.017*k*iris*min(1,ky*1.06),.0045),'dark',seg=9,rings=6,rot=R(y=s*.2)); h.ell((s*.0535,HY+.008+.011*ky,.1655),(.0055,.0065,.002),'white',seg=6,rings=4)
+        h.sheet([[(s*x,HY+.008+(y-drop*(1 if y>.03 else .4)+up*(x-.066)*4)*k*ky,z+.001),(s*x*1.01,HY+.008+(y+up*(x-.066)*4)*k*ky+.0125,z-.004)] for x,y,z in ((.027,.022,.1525),(.045,.035,.156),(.066,.039,.154),(.089,.031,.1435),(.104,.014,.13))],'dark' if lash else 'skin',lid)
+        if lash: h.tube([(s*.098,HY+.03*ky,.135),(s*.116,HY+.041*ky+up*.1,.128)],[.005,.0015],'dark',4)
+    return h
+eyes('eye_a'); eyes('eye_b',1.0,.74,.009,.004); eyes('eye_c',1.12,1.05,.006); eyes('eye_d',.98,.86,.013,.014); eyes('eye_e',1.0,.8,.009,.004,up=.1)
+eyes('eyf_a',1.14,1,.007,0,True,occ=('head_f',)); eyes('eyf_b',1.1,.78,.008,.004,True,.06,occ=('head_f',)); eyes('eyf_c',1.24,1.04,.006,0,True,occ=('head_f',)); eyes('eyf_d',1.1,.88,.012,.012,True,occ=('head_f',)); eyes('eyf_e',1.12,.84,.008,.003,True,.13,occ=('head_f',))
+# brows, from a pencil line to a hedge
+def brow(n,t,y0,y1,y2,x0=.03,flat=.6,z=0):
+    b=P(n,occ=('head_m',),reach=.09,angle=75)
+    for s in (1,-1): b.tube([(s*x0,HY+y0,.1545+z),(s*.062,HY+y1,.153+z),(s*.101,HY+y2,.131+z)],[t*.85,t,t*.35],'hair',6,flat)
+    return b
+brow('brow_a',.011,.07,.079,.068); brow('brow_b',.0068,.07,.085,.069); brow('brow_c',.0155,.066,.076,.064,.024,.75,.002); brow('brow_d',.0125,.06,.078,.079,.027); brow('brow_e',.0095,.082,.08,.062); brow('brow_f',.005,.073,.094,.076)
+b=brow('brow_g',.0165,.064,.073,.06,.012,.8,.003)
+# mouths
+def mouth(n,W,c,T,B,curve,open_=0):
+    """W half width, c corner lift, T and B lip thickness, curve of the middle."""
+    m=P(n,occ=('head_m',),reach=.09,angle=75); y=HY-.097
+    m.tube([(-W,y+c,.1465),(-W*.42,y+curve+T*.2,.1575),(0,y+curve-T*.25,.1595),(W*.42,y+curve+T*.2,.1575),(W,y+c,.1465)],[.0015,T,T*.86,T,.0015],'lip',6,.7)
+    if B: m.tube([(-W*.7,y+c*.4-.006,.1515),(0,y+curve-T-B*.75,.1578),(W*.7,y+c*.4-.006,.1515)],[.0015,B,.0015],'lip',6,.7)
+    m.tube([(-W*.94,y+c,.1482),(0,y+curve-T*.7,.1625),(W*.94,y+c,.1482)],[.0012,.0019,.0012],'dark',4,.7); return m
+mouth('mouth_a',.043,.003,.006,.0,-.005); mouth('mouth_b',.036,.003,.0075,.0085,.003); mouth('mouth_c',.052,.012,.0062,.006,-.006); mouth('mouth_d',.046,-.007,.0058,.005,.003); mouth('mouth_e',.03,.001,.0095,.0105,.002); mouth('mouth_f',.054,.0,.0048,.0,.0)
 # noses
 n=P('nose_a',occ=('head_m',),reach=.1,angle=70); n.ell((0,HY-.035,.172),(.024,.024,.028),'skin',9,6); n.tube([(0,HY+.02,.155),(0,HY-.028,.175)],[.013,.019],'skin',7)
 n=P('nose_b',occ=('head_m',),reach=.1,angle=70); n.ell((0,HY-.036,.172),(.034,.027,.032),'skin',10,7); n.tube([(0,HY+.03,.156),(0,HY-.005,.18),(0,HY-.03,.176)],[.013,.018,.022],'skin',7)
 n=P('nose_c',occ=('head_f',),reach=.1,angle=70); n.ell((0,HY-.036,.168),(.019,.017,.021),'skin',8,6); n.tube([(0,HY+.02,.152),(0,HY-.03,.166)],[.009,.014],'skin',7)
 n=P('nose_d',occ=('head_m',),reach=.1,angle=70); n.tube([(0,HY+.035,.152),(0,HY-.012,.185),(0,HY-.046,.178)],[.012,.017,.019],'skin',7); n.ell((0,HY-.042,.166),(.028,.017,.02),'skin',8,5)
+n=P('nose_e',occ=('head_m',),reach=.1,angle=70); n.tube([(0,HY+.04,.152),(0,HY+.012,.182),(0,HY-.02,.192),(0,HY-.052,.178)],[.013,.02,.019,.013],'skin',7); n.ell((0,HY-.044,.17),(.027,.015,.02),'skin',8,5)
+n=P('nose_f',occ=('head_m',),reach=.1,angle=70); n.tube([(0,HY+.015,.151),(0,HY-.02,.166)],[.01,.015],'skin',7); n.ell((0,HY-.024,.177),(.022,.02,.022),'skin',9,6)
+n=P('nose_g',occ=('head_m',),reach=.1,angle=70); n.tube([(0,HY+.03,.155),(0,HY-.028,.176)],[.016,.027],'skin',7); n.ell((0,HY-.036,.178),(.031,.03,.032),'skin',10,7)
+for s in (1,-1): n.ell((s*.026,HY-.042,.163),(.017,.016,.018),'skin',7,5)
+n=P('nose_h',occ=('head_m',),reach=.1,angle=70); n.tube([(0,HY+.04,.152),(0,HY-.02,.175),(0,HY-.056,.186)],[.009,.013,.012],'skin',7); n.ell((0,HY-.052,.17),(.02,.012,.02),'skin',8,5)
+q=P('freckles',occ=(),reach=.1)
+for i in range(22):
+    s=1 if i%2 else -1; u=(i*.618)%1; w=(i*.381)%1; X=.022+u*.075; q.ell((s*X,HY-.022-w*.042,.1625-X*X*2.6-w*.004),(.0034,.0034,.0016),'lip',5,3)
+q=P('mole',occ=(),reach=.1); q.ell((.06,HY-.075,.1515),(.0062,.0062,.004),'dark',6,4)
+q=P('blush',occ=(),reach=.1)
+for s in (1,-1): q.ell((s*.092,HY-.045,.1285),(.026,.018,.0045),'lip',9,5,rot=R(y=s*.62))
+q=P('bags',occ=('head_m',),reach=.1)
+for s in (1,-1): q.tube([(s*.036,HY-.03,.1595),(s*.064,HY-.039,.157),(s*.094,HY-.027,.1405)],[.002,.0045,.002],'lip',5,.6)
 P('wrinkle',occ=('head_m',),reach=.1).tube([(-.06,HY+.115,.137),(0,HY+.122,.149),(.06,HY+.115,.137)],.0035,'lip',4).tube([(-.05,HY+.094,.146),(0,HY+.1,.157),(.05,HY+.094,.146)],.003,'lip',4)
 for s in (1,-1): PARTS['wrinkle'].tube([(s*.046,HY-.055,.148),(s*.062,HY-.085,.138),(s*.06,HY-.11,.127)],.0035,'lip',4)
 P('scar',occ=('head_m',),reach=.1).tube([(.085,HY+.085,.136),(.074,HY+.03,.1685),(.078,HY-.04,.153),(.066,HY-.085,.138)],.0045,'lip',4)
@@ -74,6 +106,26 @@ def plait(q,pts,r,n):
     pts=[Vector(p) for p in pts]
     for i in range(n):
         u=i/(n-1)*(len(pts)-1); k=min(len(pts)-2,int(u)); c=pts[k].lerp(pts[k+1],u-k); d=(pts[k+1]-pts[k]).normalized(); s=1 if i%2 else -1; sd=d.cross(Vector((0,0,1))); sd=sd.normalized() if sd.length>.1 else Vector((1,0,0)); q.ell(c+sd*s*r*.35,(r*.85,r*1.05,r*.8),'hair',6,4)
+q=H('hair_swept'); cap(q,1.02,.125)
+for i in range(11):
+    u=i/10; q.tube([(-.12,HY+.12-.03*abs(u-.3),.13-.26*u),(-.05,HY+.232-.02*u,.115-.25*u),(.08,HY+.2-.02*u,.135-.27*u),(.17,HY+.07-.03*u,.1-.24*u)],[.018,.04,.038,.007],'hair',6,.5)
+nape(q,-.15,wig=.02)
+q=H('hair_mop'); cap(q,1.03,.11,.5)
+for i in range(30): a=i*2.39996; r=.05+.12*((i*.37)%1); d=.03+.05*((i*.61)%1); x,z=math.sin(a),math.cos(a); q.tube([(x*r*.7,HY+.21,z*r*.7-.01),(x*.165,HY+.16,z*.17-.01),(x*.19,HY+.1-d,z*.19-.008)],[.022,.034,.006],'hair',5,.5)
+nape(q,-.16,11,.042,.03)
+q=H('hair_tail'); cap(q,1.0,.13); fringe(q,.0,8); nape(q,-.06,9,.03); q.ell((0,HY+.05,-.19),(.032,.032,.028),'team',8,6); q.tube([(0,HY+.05,-.2),(0,HY-.03,-.245),(.01,HY-.16,-.225),(.0,HY-.29,-.2)],[.03,.046,.036,.005],'hair',7,.7)
+q=H('hair_thin'); nape(q,-.12,11,.034,.02)
+for i in range(9): u=i/8; q.tube([(-.13+.26*u,HY+.155-.05*abs(u-.5),.07),(-.1+.2*u,HY+.2-.04*abs(u-.5),-.02),(-.11+.22*u,HY+.13,-.14)],[.004,.017,.014],'hair',5,.4)
+q=H('hair_bob',F); cap(q,1.03,.1,.4); nape(q,-.14,13,.05,.0,.182)
+for s in (1,-1):
+    for i in range(3): q.tube([(s*.166,HY+.08,.07-i*.035),(s*.194,HY-.04,.06-i*.035),(s*.172,HY-.15,.062-i*.035)],[.034,.042,.016],'hair',6,.5)
+for i in range(11): x=(i-5)*.027; q.tube([(x*.5,HY+.2,.06),(x*.95,HY+.165,.135-abs(x)*.35),(x*1.05,HY+.088-abs(x)*.1,.169-abs(x)*.42)],[.02,.024,.012],'hair',5,.45)
+q=H('hair_twin',F); crown_f(q,part=.0); nape(q,-.1,9,.036)
+for s in (1,-1): plait(q,[(s*.165,HY-.06,.0),(s*.18,HY-.2,.03),(s*.15,HY-.36,.085),(s*.135,HY-.48,.1)],.036,10); q.lathe([(.022,0),(.03,.008),(.03,.022),(.022,.03)],'team',8,c=(s*.135,HY-.515,.1)); q.ell((s*.135,HY-.545,.1),(.021,.036,.02),'hair',7,5)
+q=H('hair_sleek',F); cap(q,1.02,.14,.75); nape(q,-.42,15,.044,.0,.18)
+for s in (1,-1):
+    for i in range(4): q.tube([(s*.01,HY+.21-.008*i,.09-i*.05),(s*.12,HY+.16-.01*i,.12-i*.05),(s*.18,HY+.02,.05-i*.03),(s*.182,HY-.18,.04-i*.035),(s*.17,HY-.38,.04-i*.035)],[.02,.034,.034,.032,.012],'hair',6,.42)
+q=H('hair_ftail',F); crown_f(q,part=.0); nape(q,-.05,9,.03); q.ell((0,HY+.13,-.17),(.036,.034,.03),'team',8,6); q.tube([(0,HY+.13,-.18),(0,HY+.08,-.26),(.01,HY-.1,-.25),(.0,HY-.3,-.21)],[.034,.056,.046,.006],'hair',8,.75)
 q=H('hair_plait',F); crown_f(q,part=-.03); nape(q,-.12,9); plait(q,[(0,HY-.08,-.175),(.02,HY-.25,-.19),(.06,HY-.42,-.16),(.075,HY-.6,-.14)],.044,12); q.lathe([(.03,0),(.038,.008),(.038,.026),(.03,.034)],'team',8,c=(.075,HY-.64,-.14)); q.ell((.077,HY-.68,-.14),(.028,.05,.026),'hair',7,5)
 q=H('hair_bun',F); crown_f(q); nape(q,-.1,9,.036); q.ell((0,HY+.085,-.2),(.085,.08,.07),'hair',10,7); plait(q,[(math.cos(a)*.075,HY+.085+math.sin(a)*.07,-.185) for a in [i/10*TAU for i in range(11)]],.03,14)
 q=H('hair_crown',F); crown_f(q); nape(q,-.1,9,.036); plait(q,[(math.sin(a)*.166,HY+.155-.045*(1-math.cos(a)),.15*math.cos(a)-.012) for a in [i/14*TAU for i in range(15)]],.034,24)
@@ -89,6 +141,9 @@ q=H('beard_short'); jaw(q,13,-.03,-.2,.03); under(q,-.13,.066); tash(q)
 q=H('beard_full'); jaw(q,13,-.02,-.29,.036,.004); under(q,-.145,.09); tash(q,1.12)
 q=H('beard_long'); jaw(q,13,-.02,-.29,.036,.004); under(q,-.15,.09); tash(q,1.15)
 for i in range(7): x=(i-3)/3; q.tube([(x*.1,HY-.16,.13-.03*x*x),(x*.095,HY-.3,.15-.03*x*x),(x*.045,HY-.46+.05*x*x,.14)],[.034,.038,.005],'hair',6,.55)
+q=H('beard_chin'); jaw(q,13,-.05,-.17,.017)
+q=H('beard_fork'); jaw(q,13,-.02,-.24,.034,.004); under(q,-.14,.08); tash(q,1.3)
+for s in (1,-1): q.tube([(s*.03,HY-.17,.135),(s*.04,HY-.27,.145),(s*.05,HY-.37,.13)],[.034,.032,.005],'hair',6,.6)
 tash(H('beard_tash'),1.22)
 q=H('beard_goat'); q.ell((0,HY-.17,.128),(.042,.04,.03),'hair',9,6)
 for x in (-.02,0,.02): q.tube([(x*1.2,HY-.15,.155),(x,HY-.21,.15),(x*.2,HY-.27,.125)],[.016,.02,.004],'hair',6,.6)

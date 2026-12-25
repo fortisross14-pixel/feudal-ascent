@@ -2,10 +2,10 @@
 import { FAMILY, given } from './names.ts';
 import { DAYS, GOODS, GT, JOBS, KINGDOMS, LANES, OFF, PLACES, ROADS, SI, SKILLS, type PType, type Skill, type Slot, type Track } from './defs.ts';
 import { bell, best, chance, clamp, hash, pick, rf, ri, rnd, seed, seedNow } from './rng.ts';
-export interface Face { skin: number; hair: number; hc: number; beard: number; iris: number; nose: number; w: number }
+export interface Face { skin: number; hair: number; hc: number; beard: number; iris: number; nose: number; w: number; /** Shape of the face, 0 to 99 each, in the order figure.ts lists them. */ g?: number[]; /** Which eyes, brows, mouth and marks. */ e?: number; br?: number; m?: number; x?: number }
 export interface Person {
   id: number; n: string; h: number; f: boolean; b: number; d?: number; at: number; k: number; sk: number[]; tal: number[]; str: number; cha: number; hp: number; pre: number; mo: number; fa: number; sp: number; kids: number[];
-  role: string; tr?: Track; off: number[]; rel: number; love: number; tmp: number; st: 0 | 1 | 2; look: Face; preg?: number; pf?: number; trk?: Partial<Record<Track, [number, number]>>; edu?: Track | 'home'; met?: 1; hired?: 1; sir?: 1;
+  role: string; tr?: Track; off: number[]; rel: number; /** How far they trust you with money and promises, −100 to 100. */ tru?: number; love: number; tmp: number; st: 0 | 1 | 2; look: Face; preg?: number; pf?: number; trk?: Partial<Record<Track, [number, number]>>; edu?: Track | 'home'; met?: 1; hired?: 1; sir?: 1;
 }
 export interface House { id: number; n: string; k: number; c1: number; c2: number; ch: string; st: 0 | 1 | 2; w: number; rel: number; pre: number }
 export interface Office { id: number; kind: string; p: number; k: number; who: number; since: number; vac?: number }
@@ -17,14 +17,17 @@ export interface Claim { o: number; by: 'blood' | 'marriage' | 'forged' | 'promi
 export interface Captive { id: number; since: number; price: number; why: string }
 export interface Dyn {
   h: number; coin: number; pre: number; inf: number; leg: number; men: number; mor: number; inv: string[]; eq: Partial<Record<Slot, string>>; homes: Home[]; home: number; biz: Holding[]; debt: { a: number; r: number; s: number }[]; goods: number[]; paid: number[];
-  claims: Claim[]; caps: Captive[]; rep: number[]; routine: { t: 'job' | 'lesson' | 'rest'; id: string } | null; done: string[]; gen: number; stat: Record<string, number>; heir: number; sides: Record<string, number>;
+  claims: Claim[]; caps: Captive[]; rep: number[]; /** The last job worked by hand. */ routine: { t: 'job'; id: string } | null; /** The last lesson taken, and what to fill skipped days with. */ study?: string; fill?: 'job' | 'study' | 'rest';
+  /** Hour of the day, 6 to 26. */ hr: number; /** Rest, food, company: 0 to 100. */ need: [number, number, number]; /** Things that can only be done once a day. */ did: Record<string, 1>; /** Coin at sunrise. */ dawn: number; done: string[]; gen: number; stat: Record<string, number>; heir: number; sides: Record<string, number>;
   /** A rented bed: where, a room (0) or a cottage (1), and what it costs each season. */ rent?: { p: number; k: 0 | 1; c: number }; /** How far the first-day lessons have got; missing once they are over. */ tut?: number; errs?: Errand[]; offers?: { p: number; s: number; l: Errand[] };
 }
 export interface Log { s: number; t: string; i: string; big?: 1; me?: 1; k?: number }
 export interface Ev { id: string; a?: any }
 export interface State { v: number; seed: number; day: number; me: number; nid: number; P: Record<number, Person>; H: House[]; O: Office[]; L: Place[]; wars: War[]; rl: number[][]; tre: number[]; D: Dyn; log: Log[]; ev: Ev[]; tour: { p: number; s: number; t: number }[]; over?: 1; hist: { s: number; w: number; p: number }[]; past: number[] }
 export let S: State;
-export const load = (s: State) => { S = s; seed(s.seed); dist = null; };
+export const load = (s: State) => { S = s; seed(s.seed); dist = null; if (s.v < 2) older(s); };
+/** Lives begun when a season had thirty days and nobody had to eat. Season, year and everybody's age stay as they were. */
+function older(s: State) { const q = Math.floor(s.day / 30), d = s.D; s.day = q * DAYS + Math.min(DAYS - 1, Math.floor(((s.day % 30) * DAYS) / 30)); d.hr = 8; d.need = [90, 70, 60]; d.did = {}; d.dawn = d.coin; const r = d.routine as { t: string; id: string } | null; if (r && r.t === 'lesson') d.study = r.id; if (r && r.t !== 'job') d.routine = null; d.offers = undefined; if (d.tut !== undefined && d.tut >= 3) d.tut++; const m = s.P[s.me], w = m && s.P[m.sp]; if (w) w.love = 65; for (const id in s.P) { const p = s.P[id]; if (p.rel > 20) p.tru = Math.round(p.rel * 0.35); } s.v = 2; }
 export const dump = () => { S.seed = seedNow(); return JSON.stringify(S); };
 export const SE = () => Math.floor(S.day / DAYS);
 export const YEAR0 = 412;
@@ -64,11 +67,16 @@ export function newHouse(k: number, st: 0 | 1 | 2, n?: string): House {
   let q = n ?? pick(FAMILY[k]); for (let i = 0; i < 40 && !n && usedNames.has(q); i++) q = pick(FAMILY[k]); usedNames.add(q);
   const t = pick(TINC), h: House = { id: S.H.length, n: q, k, c1: t[0], c2: t[1], ch: pick(CHARGES), st, w: st === 2 ? ri(1500, 5000) : st ? ri(200, 900) : ri(5, 60), rel: 0, pre: st === 2 ? ri(60, 180) : st ? ri(8, 40) : 0 }; S.H.push(h); return h;
 }
-const SKIN = [[0xf4cdb0, 0xf0c4a0, 0xe8b48c, 0xd9a074], [0xf6d6c0, 0xf4cdb0, 0xf0c4a0, 0xe8b48c], [0xe8b48c, 0xd9a074, 0xb87c50, 0x9a6240, 0x7a4a30]], HAIR = [[0x5a3825, 0x7a4a28, 0xa84a28, 0x3a2418], [0xd8b060, 0xc89a50, 0xb05a30, 0x6a4a30], [0x2a1c18, 0x3a2418, 0x1f1a1a, 0x5a3825]], IRIS = [0x4f7a5a, 0x4a6e8a, 0x6a4a2a, 0x7a6a3a, 0x5a5a62];
-export const FACES = { SKIN: [0xf6d6c0, 0xf4cdb0, 0xf0c4a0, 0xe8b48c, 0xd9a074, 0xb87c50, 0x9a6240, 0x7a4a30, 0x5e3824], HAIR: [0xd8b060, 0xc89a50, 0xb05a30, 0xa84a28, 0x7a4a28, 0x5a3825, 0x3a2418, 0x1f1a1a, 0xb8b0a8], IRIS, HM: ['hair_short', 'hair_crop', 'hair_bowl', 'hair_long', 'hair_curly', 'hair_bald'], HF: ['hair_loose', 'hair_plait', 'hair_bun', 'hair_crown', 'hair_coils', 'hair_curly'], BEARD: ['', 'beard_short', 'beard_full', 'beard_long', 'beard_tash', 'beard_goat'], NOSE: ['nose_a', 'nose_b', 'nose_c', 'nose_d'] };
+const SKIN = [[0xf4cdb0, 0xf0c4a0, 0xe8b48c, 0xd9a074], [0xf6d6c0, 0xf4cdb0, 0xf0c4a0, 0xe8b48c], [0xe8b48c, 0xd9a074, 0xb87c50, 0x9a6240, 0x7a4a30]], HAIR = [[0x5a3825, 0x7a4a28, 0xa84a28, 0x3a2418, 0x1f1a1a, 0xc89a50, 0x8a6238], [0xd8b060, 0xc89a50, 0xb05a30, 0x6a4a30, 0xe6cc88, 0x3a2418, 0xa84a28], [0x2a1c18, 0x3a2418, 0x1f1a1a, 0x5a3825, 0x7a4a28, 0x15120f]], IRIS = [0x4f7a5a, 0x4a6e8a, 0x6a4a2a, 0x7a6a3a, 0x5a5a62, 0x3f8fb0, 0x3a2a1e];
+export const FACES = { SKIN: [0xf6d6c0, 0xf4cdb0, 0xf0c4a0, 0xe8b48c, 0xd9a074, 0xb87c50, 0x9a6240, 0x7a4a30, 0x5e3824], HAIR: [0xd8b060, 0xc89a50, 0xb05a30, 0xa84a28, 0x7a4a28, 0x5a3825, 0x3a2418, 0x1f1a1a, 0xb8b0a8], IRIS, HM: ['hair_short', 'hair_crop', 'hair_bowl', 'hair_long', 'hair_curly', 'hair_bald', 'hair_swept', 'hair_mop', 'hair_tail', 'hair_thin'], HF: ['hair_loose', 'hair_plait', 'hair_bun', 'hair_crown', 'hair_coils', 'hair_curly', 'hair_bob', 'hair_twin', 'hair_sleek', 'hair_ftail'], BEARD: ['', 'beard_short', 'beard_full', 'beard_long', 'beard_tash', 'beard_goat', 'beard_chin', 'beard_fork'], NOSE: ['nose_a', 'nose_b', 'nose_c', 'nose_d', 'nose_e', 'nose_f', 'nose_g', 'nose_h'], EYES: 5, BROW: ['brow_a', 'brow_b', 'brow_c', 'brow_d', 'brow_e', 'brow_f', 'brow_g'], MOUTH: ['mouth_a', 'mouth_b', 'mouth_c', 'mouth_d', 'mouth_e', 'mouth_f'], MARK: ['', 'freckles', 'mole', 'blush', 'bags', 'scar'] };
+const GN = 14, pickW = (a: number[]) => { let r = rnd() * a.reduce((x, y) => x + y, 0), i = 0; while ((r -= a[i]) > 0 && i < a.length - 1) i++; return i; };
+/** Everything about a face that is not its colour. Anyone older than this rule gets one from their number, the same every time. */
+export function feats(p: { id: number; f: boolean; look: Face }) { const l = p.look, H = (i: number) => hash(p.id, 100 + i); return { g: l.g ?? Array.from({ length: GN }, (_, i) => Math.floor(H(i) * 100)), e: l.e ?? Math.floor(H(30) * 5), br: l.br ?? (p.f ? [1, 5, 1, 4, 0][Math.floor(H(31) * 5)] : Math.floor(H(31) * 7)), m: l.m ?? Math.floor(H(32) * 6), x: l.x ?? [0, 0, 0, 1, 2, 3, 4, 5][Math.floor(H(33) * 8)] }; }
 export function face(k: number, f: boolean, a?: Person, b?: Person): Face {
   const g = <T>(fn: (l: Face) => T, d: T): T => { const q = chance(0.5) ? a : b; return q ? fn(q.look) : d; };
-  return { skin: g(l => l.skin, pick(SKIN[k])), hair: ri(0, 4), hc: g(l => l.hc, pick(HAIR[k])), beard: f ? 0 : ri(0, 5), iris: g(l => l.iris, pick(IRIS)), nose: f && chance(0.6) ? 2 : ri(0, 3), w: rf(0.94, 1.06) };
+  return { skin: g(l => l.skin, pick(SKIN[k])), hair: f ? ri(0, 9) : pick([0, 1, 2, 3, 4, 6, 7, 8]), hc: g(l => l.hc, pick(HAIR[k])), beard: f ? 0 : chance(0.3) ? 0 : ri(1, 7), iris: g(l => l.iris, pick(IRIS)), nose: a && b && chance(0.6) ? g(l => l.nose, 0) : f ? pickW([2, 0.4, 4, 1, 1, 4, 0.3, 2]) : ri(0, 7), w: rf(0.93, 1.07),
+    // children take after one parent or the other, feature by feature, and a little after nobody
+    g: Array.from({ length: GN }, (_, i) => { const q = a && b ? (chance(0.5) ? a : b) : undefined; return q ? Math.round(clamp(feats(q).g[i] + rf(-14, 14), 0, 99)) : ri(0, 99); }), e: a && b && chance(0.7) ? feats(chance(0.5) ? a : b).e : ri(0, 4), br: f ? pickW([1.5, 4, 0.3, 0.8, 2, 4, 0]) : ri(0, 6), m: ri(0, 5), x: pickW([5, f ? 2 : 1.5, 1, f ? 2 : 1, 1, f ? 0.2 : 0.7]) };
 }
 export function person(o: Partial<Person> & { k: number; at: number; h: number }, years = 25): Person {
   const f = o.f ?? chance(0.5), mo = live(o.mo ?? -1), fa = live(o.fa ?? -1), T = (i: number) => clamp(mo && fa ? bell((mo.tal[i] + fa.tal[i]) / 2, 0.28) : bell(1, 0.42), 0.35, 1.9);
@@ -98,7 +106,7 @@ function family(pl: Place, st: 0 | 1 | 2, role: string, h = newHouse(pl.k, st)):
 }
 export function newWorld(sd: number) {
   seed(sd); usedNames.clear(); dist = null;
-  S = { v: 1, seed: sd, day: 0, me: -1, nid: 1, P: {}, H: [], O: [], L: [], wars: [], rl: [[0, 0, 0], [0, 0, 0], [0, 0, 0]], tre: [4000, 4000, 4500], D: null as any, log: [], ev: [], tour: [], hist: [], past: [] };
+  S = { v: 2, seed: sd, day: 0, me: -1, nid: 1, P: {}, H: [], O: [], L: [], wars: [], rl: [[0, 0, 0], [0, 0, 0], [0, 0, 0]], tre: [4000, 4000, 4500], D: null as any, log: [], ev: [], tour: [], hist: [], past: [] };
   S.L = PLACES.map((p, i) => ({ id: i, n: p.n, t: p.t, k: p.k, k0: p.k, x: p.x, y: p.y, pop: { city: 9000, town: 2600, castle: 700, abbey: 180, village: 420, port: 4200, mine: 600, fortress: 500 }[p.t] * (p.cap ? 2 : 1) * rf(0.8, 1.2) | 0, w: ri(45, 65), war: 0, pr: GOODS.map(() => rf(0.88, 1.14)) }));
   const add = (kind: string, p: number, who: number) => { const o: Office = { id: S.O.length, kind, p, k: S.L[p].k, who, since: -ri(2, 60) }; S.O.push(o); if (who >= 0) { S.P[who].off.push(o.id); S.P[who].pre += OFF[kind].pre; } return o; };
   for (const pl of S.L) {
@@ -142,7 +150,7 @@ export function die(p: Person, how = '') {
   for (const o of her) { const h = heirOf(p, named); if (h) { install(o, h, 'by inheritance'); if (h.id !== S.me && !mine(h)) S.H[h.h].st = 2; } else if (o.kind === 'king') { say(`The throne of ${KINGDOMS[o.k].n} stands empty. No heir lives.`, 'crown', { big: 1, k: o.k }); if (S.me >= 0) S.ev.push({ id: 'crisis', a: { o: o.id } }); } }
 }
 export function wed(a: Person, b: Person) {
-  a.sp = b.id; b.sp = a.id; a.love = b.love = 0; const keep = mine(a) && S.me >= 0 ? a : mine(b) && S.me >= 0 ? b : a.off.length ? a : b.off.length ? b : a.f ? b : a, other = keep === a ? b : a;
+  a.sp = b.id; b.sp = a.id; a.love = b.love = 0; if (S.me === a.id) b.love = 70; else if (S.me === b.id) a.love = 70; const keep = mine(a) && S.me >= 0 ? a : mine(b) && S.me >= 0 ? b : a.off.length ? a : b.off.length ? b : a.f ? b : a, other = keep === a ? b : a;
   // The one who marries into the greater seat moves there.
   const stay = keep.id === S.me || other.id !== S.me ? keep : other, go = stay === keep ? other : keep, so = topOff(go), ss = topOff(stay);
   if (go.id !== S.me && !(so && (!ss || OFF[so.kind].w > OFF[ss.kind].w) && stay.id !== S.me)) { go.at = stay.at; } else if (stay.id !== S.me) stay.at = go.at;

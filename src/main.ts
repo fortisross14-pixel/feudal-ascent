@@ -3,6 +3,7 @@ import '@fontsource/alegreya-sans/latin-500.css';
 import '@fontsource/alegreya-sans/latin-700.css';
 import '@fontsource/alegreya-sans/latin-800.css';
 import './ui/style.css';
+import { Ray } from 'three';
 import { loadKit } from './render/kit.ts';
 import { Stage } from './render/stage.ts';
 import { snd } from './audio.ts';
@@ -17,4 +18,4 @@ await Promise.all([ready(KEYS), loadKit(), document.fonts.load('700 20px Almendr
 app.ui = document.getElementById('ui')!; const st = (app.stage = new Stage(document.getElementById('gl') as HTMLCanvasElement)); if (cfg.q >= 0) { st.lockQ = true; st.setQuality(cfg.q); } saveCfg(); wire(); to.title = title; frame(); title();
 addEventListener('pointerdown', () => snd.start(), { capture: true }); addEventListener('contextmenu', e => e.preventDefault()); addEventListener('gesturestart', e => e.preventDefault());
 let last = performance.now(); const loop = (n: number) => { const ms = n - last; last = n; const dt = Math.min(0.06, ms / 1000); if (app.mode === 'title') st.goal.yaw += dt * 0.035; for (let i = (window as any).fast ?? 1; i > 0; i--) st.step(dt); drawFaces(st); st.render(ms); moveTags(); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
-const b = document.getElementById('boot')!; b.style.opacity = '0'; setTimeout(() => b.remove(), 600); (window as any).ready = 1; if (import.meta.env.DEV) (window as any).dev = { G, app, act, inside, setView };
+const b = document.getElementById('boot')!; b.style.opacity = '0'; setTimeout(() => b.remove(), 600); (window as any).ready = 1; if (import.meta.env.DEV) (window as any).dev = { G, app, act, inside, setView, RayC: Ray };

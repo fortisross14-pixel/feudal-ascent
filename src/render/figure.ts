@@ -4,6 +4,7 @@ import { B, type Pose } from './mat.ts';
 import { Build, hasPart, palette, type Paint } from './kit.ts';
 export interface Look {
   f: boolean; skin: number; hair: string; hairC: number; beard?: string; iris: number; nose: string; lip?: number; wrinkle?: boolean; scar?: boolean; face?: number;
+  /** What sets one face apart: which eyes, brows and mouth, marks on the skin, and GENES from 0 to 99. */ eyes?: string; brow?: string; mouth?: string; marks?: string[]; g?: number[];
   outfit: string; c1: number; c2: number; trim: number; team: number; team2: number; hat?: string; hatC?: number; cloak?: string; weapon?: string; shield?: string; quiver?: boolean; metal?: number;
 }
 /** Which sleeves and legs go with which outfit. */
@@ -18,16 +19,30 @@ export function figure(l: Look): THREE.BufferGeometry {
   const key = JSON.stringify(l); let g = cache.get(key); if (g) return g;
   g = buildFigure(l).geo(0.07); cache.set(key, g); if (cache.size > 260) { const k = cache.keys().next().value!; cache.get(k)!.dispose(); cache.delete(k); } return g;
 }
+export const GENES = ['jaw', 'chin', 'cheek', 'len', 'eye', 'gap', 'tilt', 'brow', 'nose', 'noseL', 'mouth', 'mouthY', 'ears', 'girth'] as const;
+const HY = 1.53, st = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** Bends for one face. k says which feature is being placed; every part then follows the shape of the skull, hats and beards too. */
+function bend(l: Look, k: 'skull' | 'eye' | 'brow' | 'nose' | 'mouth'): (v: THREE.Vector3) => void {
+  const G = GENES.map((_, i) => ((l.g?.[i] ?? 50) - 49.5) / 49.5), [jaw, chin, cheek, len, eye, gap, tilt, brow, nose, noseL, mouth, mouthY, ears] = G, jk = l.f ? 0.13 : 0.2;
+  return v => {
+    let h = v.y - HY; const s = v.x < 0 ? -1 : 1;
+    if (k === 'eye' || k === 'brow') { const q = k === 'eye' ? 1 + eye * 0.17 : 1 + eye * 0.06, cy = k === 'eye' ? 0.008 : 0.075, dx = v.x - s * 0.063, dy = h - cy; v.x = s * 0.063 + dx * q + s * gap * 0.0085; h = cy + dy * q + dx * s * (k === 'eye' ? tilt * 0.2 : tilt * 0.13 + brow * 0.16) + (k === 'brow' ? brow * 0.011 + eye * 0.004 : 0); v.z -= Math.abs(gap * 0.0085) * 0.5; if (k === 'eye') v.z -= Math.max(0, eye) * 0.002; }
+    else if (k === 'nose') { v.x *= 1 + nose * 0.3; h = -0.01 + (h + 0.01) * (1 + noseL * 0.24); v.z = 0.15 + (v.z - 0.15) * (1 + nose * 0.22 + noseL * 0.16); } else if (k === 'mouth') { v.x *= 1 + mouth * 0.24; h += mouthY * 0.01; }
+    const neck = st(-0.15, -0.2, h) * st(0.09, 0.02, v.z) * (Math.abs(v.x) < 0.09 && Math.abs(v.z) < 0.09 ? 1 : 0); let w = 1 + cheek * 0.075 * Math.exp(-(((h + 0.045) / 0.06) ** 2)) + jaw * jk * st(-0.045, -0.13, h) * (1 - neck); if (k === 'skull' && Math.abs(v.x) > 0.158 && h < 0.03 && h > -0.06 && Math.abs(v.z) < 0.05) w += ears * 0.05;
+    v.x *= w; const c = st(-0.09, -0.17, h) * (1 - neck); h -= chin * 0.02 * c; v.z += chin * 0.012 * c * st(0, 0.1, v.z); v.y = HY + h * (1 + len * 0.055 * (1 - neck));
+  };
+}
 export function buildFigure(l: Look): Build {
   const b = new Build(), s = l.f ? '_f' : '_m', dark = new THREE.Color(l.skin).multiplyScalar(0.8).lerp(new THREE.Color(0xa8483c), 0.35).getHex();
   const p: Paint = { skin: l.skin, hair: l.hairC, iris: l.iris, lip: l.lip ?? dark, cloth: l.c1, cloth2: l.c2, trim: l.trim, team: l.team, team2: l.team2, metal: l.metal ?? 0x9fa9b4 }, pal = palette(p), hp = l.hatC !== undefined ? palette({ ...p, cloth: l.hatC }) : pal;
   const [sl, lg] = OUT[l.outfit] ?? OUT.tunic, out = hasPart(l.outfit + s) ? l.outfit + s : l.outfit + (l.f ? '_m' : '_f');
-  b.bone = 0; b.add(out, pal); if (l.cloak) b.add(l.cloak, pal); if (l.quiver) b.add('quiver', pal);
+  b.bone = 0; const gw = 1.02 + ((l.g?.[13] ?? 50) - 45) / 50 * 0.1; b.push(0, 0, 0, 0, [gw, 1, gw]); b.add(out, pal); if (l.cloak) b.add(l.cloak, pal); if (l.quiver) b.add('quiver', pal); b.pop();
   b.bone = B.head; const fw = l.face ?? 1; if (fw !== 1) b.push(0, 0, 0, 0, [fw, 1, 1]);
-  b.add('head' + s, pal).add(l.nose, pal); if (l.wrinkle) b.add('wrinkle', pal); if (l.scar) b.add('scar', pal); if (l.beard) b.add(l.beard, pal);
+  const E = (l.eyes ?? 'a').slice(-1); b.warp = bend(l, 'eye'); b.add((l.f ? 'eyf_' : 'eye_') + E, pal); b.warp = bend(l, 'brow'); b.add(l.brow ?? (l.f ? 'brow_b' : 'brow_a'), pal); b.warp = bend(l, 'nose'); b.add(l.nose, pal); b.warp = bend(l, 'mouth'); b.add(l.mouth ?? (l.f ? 'mouth_b' : 'mouth_a'), pal);
+  b.warp = bend(l, 'skull'); b.add('head' + s, pal); if (l.wrinkle) b.add('wrinkle', pal); if (l.scar) b.add('scar', pal); for (const m of l.marks ?? []) b.add(m, pal); if (l.beard) b.add(l.beard, pal);
   const u = l.hat ? UNDER[l.hat] ?? 'trim' : 'all';
-  if (u === 'all') b.add(l.hair, pal); else if (u === 'trim') { b.add(l.f ? 'hair_underf' : l.hair === 'hair_long' ? 'hair_underf' : 'hair_under', pal); }
-  if (l.hat) b.add(l.hat, hp); if (fw !== 1) b.pop();
+  if (u === 'all') b.add(l.hair, pal); else if (u === 'trim') { b.add((l.f && !['hair_bob', 'hair_bun', 'hair_ftail', 'hair_curly'].includes(l.hair)) || l.hair === 'hair_long' ? 'hair_underf' : 'hair_under', pal); }
+  if (l.hat) b.add(l.hat, hp); b.warp = null; if (fw !== 1) b.pop();
   const ax = l.f ? -0.026 : 0; b.push(ax);
   b.bone = B.armR; b.add('au_' + sl, pal); b.bone = B.foreR; b.add('af_' + sl, pal); if (l.weapon) b.add(l.weapon, pal); b.pop(); b.push(-ax);
   b.bone = B.armL; b.add('au_' + sl, pal, true); b.bone = B.foreL; b.add('af_' + sl, pal, true); if (l.shield) b.add(l.shield, pal); b.pop();

@@ -11,7 +11,8 @@ export const SI = Object.fromEntries(SKILLS.map((s, i) => [s, i])) as Record<Ski
 export const RANKS = ['Untrained', 'Beginner', 'Capable', 'Skilled', 'Expert', 'Master', 'Grandmaster'];
 export const rankOf = (v: number) => (v < 8 ? 0 : v < 25 ? 1 : v < 42 ? 2 : v < 60 ? 3 : v < 76 ? 4 : v < 92 ? 5 : 6);
 export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
-export const DAYS = 30, STEP = 5;
+/** Seven days to a season, four seasons to a year. STEP is the unit practice is counted in: see WORKF in day.ts for what a shift is worth. */
+export const DAYS = 7, STEP = 5;
 export type PType = 'city' | 'town' | 'castle' | 'abbey' | 'village' | 'port' | 'mine' | 'fortress';
 export const PT: Record<PType, { n: string; d: string }> = {
   city: { n: 'City', d: 'Banking, guilds and politics' }, town: { n: 'Town', d: 'Workshops, markets and a mayor' }, castle: { n: 'Castle', d: 'Soldiers, nobles and court' }, abbey: { n: 'Abbey', d: 'Faith, books and medicine' },
@@ -35,7 +36,7 @@ export const TRACKS: Record<Track, { n: string; r: string[]; need: [Skill, numbe
 };
 export interface Job { id: string; n: string; b: Bld; s: Skill; s2?: Skill; diff: number; pay: number; tr?: Track; act: string; tool?: string; str?: number }
 const j = (id: string, n: string, b: Bld, s: Skill, diff: number, pay: number, act: string, o: Partial<Job> = {}): Job => ({ id, n, b, s, diff, pay, act, ...o });
-/** diff is the skill at which the work goes well; pay is for five good days. */
+/** diff is the skill at which the work goes well; pay is per unit of practice: a shift earns WORKF of it. */
 export const JOBS: Job[] = [
   j('field', 'Field hand', 'farm', 'farming', 8, 5, 'dig', { tool: 'w_fork', str: 1 }), j('herd', 'Herd keeper', 'farm', 'farming', 34, 9, 'hold', { tool: 'w_staff' }), j('reeve', 'Estate reeve', 'farm', 'farming', 58, 17, 'talk', { s2: 'admin' }),
   j('miller', 'Mill hand', 'mill', 'farming', 20, 7, 'carry', { str: 1 }),
@@ -55,7 +56,7 @@ export const JOBS: Job[] = [
   j('digger', 'Digger', 'mine', 'crafting', 6, 7, 'dig', { tool: 'w_hammer', str: 1 }), j('shorer', 'Shoring master', 'mine', 'crafting', 44, 15, 'hammer', { tool: 'w_hammer' }), j('smelter', 'Smelter', 'smelter', 'crafting', 30, 11, 'dig', { tool: 'w_fork', str: 1 }),
 ];
 export const JOB = Object.fromEntries(JOBS.map(x => [x.id, x])) as Record<string, Job>;
-/** Lessons and practice, by building: skill, price for five days, ceiling a teacher there can bring you to. */
+/** Lessons and practice, by building: skill, price of a lesson, ceiling a teacher there can bring you to. */
 export const LESSONS: Partial<Record<Bld, [Skill, number, number][]>> = {
   yard: [['sword', 6, 92], ['riding', 7, 75], ['command', 8, 80]], barracks: [['sword', 4, 60], ['command', 6, 65]], stables: [['riding', 5, 90]], library: [['scholarship', 5, 95], ['admin', 6, 85], ['medicine', 7, 70]], infirmary: [['medicine', 6, 92]], chapel: [['faith', 2, 70], ['scholarship', 5, 45]], cathedral: [['faith', 4, 96], ['diplomacy', 6, 65]],
   guild: [['commerce', 7, 92], ['crafting', 7, 80]], workshop: [['crafting', 6, 88]], farm: [['farming', 3, 85]], court: [['diplomacy', 8, 92], ['admin', 8, 75], ['intrigue', 9, 75]], tavern: [['intrigue', 6, 60], ['diplomacy', 4, 45]], bank: [['commerce', 9, 95]], hall: [['admin', 6, 90]],

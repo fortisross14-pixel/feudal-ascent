@@ -42,7 +42,7 @@ function thin(pos: number[], dat: number[], idx: number[], c: number): number[] 
 /** Swap in the stand-in while shadows are drawn. */
 export function shades(m: THREE.Mesh) { const s = m.geometry.userData.shade as [number, number] | undefined; if (!s) return; m.onBeforeShadow = (_r, _o, _c, _s, g) => (g as THREE.BufferGeometry).setDrawRange(s[0], s[1]); m.onAfterShadow = (_r, _o, _c, _s, g) => (g as THREE.BufferGeometry).setDrawRange(0, s[0]); }
 export class Build {
-  pos: number[] = []; nor: number[] = []; col: number[] = []; dat: number[] = []; idx: number[] = []; bone = 0;
+  pos: number[] = []; nor: number[] = []; col: number[] = []; dat: number[] = []; idx: number[] = []; bone = 0; /** Bends points on their way in, so one sculpted head can be many. */ warp: ((v: THREE.Vector3) => void) | null = null;
   private m = new THREE.Matrix4(); private st: THREE.Matrix4[] = [];
   push(x = 0, y = 0, z = 0, ry = 0, s: number | [number, number, number] = 1, rx = 0, rz = 0) { this.st.push(this.m.clone()); this.m.multiply(M.compose(T.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz, 'YXZ')), typeof s === 'number' ? S.set(s, s, s) : S.set(...s))); return this; }
   pop() { this.m = this.st.pop()!; return this; }
@@ -50,7 +50,7 @@ export class Build {
     const p = part(name), base = this.pos.length / 3, f = flip ? -1 : 1; nm.getNormalMatrix(this.m);
     const inv = (this.m.determinant() < 0) !== flip, j = jit ? 1 + jit : 1;
     for (let i = 0; i < p.n; i++) {
-      v.set(p.pos[i * 3] * f, p.pos[i * 3 + 1], p.pos[i * 3 + 2]).applyMatrix4(this.m); this.pos.push(v.x, v.y, v.z);
+      v.set(p.pos[i * 3] * f, p.pos[i * 3 + 1], p.pos[i * 3 + 2]); this.warp?.(v); v.applyMatrix4(this.m); this.pos.push(v.x, v.y, v.z);
       v.set(p.nor[i * 3] * f, p.nor[i * 3 + 1], p.nor[i * 3 + 2]).applyMatrix3(nm).normalize(); this.nor.push(v.x, v.y, v.z);
       const k = p.mat[i] * 3, a = 0.24 + 0.76 * (p.ao[i] / 255); // shade leans warm, never grey
       this.col.push(pal[k] * a * j, pal[k + 1] * a * (0.93 + 0.07 * a) * j, pal[k + 2] * a * (0.88 + 0.12 * a) * j); this.dat.push(this.bone, GLOW.get(p.mat[i]) ?? 0);
