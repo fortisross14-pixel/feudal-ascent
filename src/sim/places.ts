@@ -63,7 +63,8 @@ export const siteGives = (s: Site) => [s.g ? `${s.g[1]} ${s.g[0]}` : '', s.hp ? 
 export const seenAt = (p: number) => { const D = S.D, s = (D.seen ??= {}); if (s[p] === undefined) { s[p] = S.day; return true; } return false; };
 export const visited = () => Object.keys((S.D.seen ??= { [me().at]: S.day })).length;
 /** Chance of trouble on the way, before luck has its say. */
-export const riskTo = (to: number, esc = false) => { const w = wayTo(me().at, to), wild = w.some(p => S.L[p].ev?.t === 'bandits' || S.L[p].war > SE()); return clamp(0.2 * (wild ? 2.5 : 1) * (S.D.men > 8 ? 0.3 : 1) * tless('amb') * (esc ? 0.12 : 1), 0, 0.6); };
+export const riskTo = (to: number, esc = false) => riskRaw(to, esc) * (S.D.calm ? 0.35 : 1);
+const riskRaw = (to: number, esc = false) => { const w = wayTo(me().at, to), wild = w.some(p => S.L[p].ev?.t === 'bandits' || S.L[p].war > SE()); return clamp(0.2 * (wild ? 2.5 : 1) * (S.D.men > 8 ? 0.3 : 1) * tless('amb') * (esc ? 0.12 : 1), 0, 0.6); };
 export const riskW = (r: number): [string, string] => (r < 0.05 ? ['Safe', 'good'] : r < 0.14 ? ['Calm', 'good'] : r < 0.26 ? ['Risky', 'mid'] : ['Dangerous', 'bad']);
 export const escort = (h: number) => Math.round(5 + h * 1.8);
 /** Food for the road: one piece for every six hours. */

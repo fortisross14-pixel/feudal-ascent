@@ -1,4 +1,5 @@
 /** Today, the people you know, and what is yours: the pages that say where you stand and what you could do next. */
+import { dutyPage } from './rule.ts';
 import { BN, BZ, FAMS, JOB, SEASONS, SK, type Bld } from '../sim/defs.ts';
 import * as G from '../sim/game.ts';
 import { D, S, SE, age, fmt, here, live, me, type Person, type R } from '../sim/game.ts';
@@ -39,7 +40,7 @@ export const ambitions = () => open('amb', () => ({ t: 'What do you want from li
 // ── today
 /** Yesterday's work, ready to be done again. */
 export const again = () => { const j = G.jobNow(); if (!j || D().tut !== undefined) return null; const no = D().hr > 18 ? 'Work starts again in the morning' : D().need[0] < 12 ? 'Too tired. Sleep first' : !j.own && !G.isOpen(j.b) ? 'Closed for the night' : undefined; return { j, no, pay: G.jobPay(j) * (cfg.quick ? 1.12 : 1) }; };
-const tipGo = (t: L.Tip) => { if (t.go === 'bed') to.bed(); else if (t.go === 'home') { close(true); to.view('home'); } else if (t.go === 'tech') to.tech(t.i as never); else if (t.go === 'deals') to.deals(); else if (t.aim) to.aim(t.aim); };
+const tipGo = (t: L.Tip) => { if (t.go === 'bed') to.bed(); else if (t.go === 'home') { close(true); to.view('home'); } else if (t.go === 'tech') to.tech(t.i as never); else if (t.go === 'deals') to.deals(); else if (t.go === 'duty') dutyPage(); else if (t.aim) to.aim(t.aim); };
 export const today = (root = true) => open('today', () => {
   const s = now(), less = lesson() >= 0, d = D(), ar = A.accepted(), E = mineE(), OR = O.orders(), P = L.projs(), tips = less ? [] : L.today().slice(0, 3), ag = again(), g = L.goalOf(), tour = S.tour.find(t => t.s === SE() && S.L[t.p].k === me().k), nm = here().n;
   return { t: less ? 'Your first day' : 'Today', i: ic('star'), sub: `Day ${G.dayOf()} of ${SEASONS[SE() % 4].toLowerCase()}, ${G.clock()}, in ${nm}`, body: [

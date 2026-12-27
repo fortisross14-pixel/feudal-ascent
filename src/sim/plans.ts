@@ -1,4 +1,5 @@
 /** What you mean to do with yourself: a few projects of your own choosing, broken into steps, and what would be sensible today. */
+import { deputy, duties } from './court.ts';
 import { ripe } from './tech.ts';
 import { dealNo, dealPay, deals, nameOf } from './craft.ts';
 import { brought, festNow, inDays, nextFest } from './calendar.ts';
@@ -60,6 +61,7 @@ export function today(): Tip[] {
   if (d.hr >= 20 || r < 25) o.push({ n: 'Go to bed', d: r < 25 ? 'You are worn out' : 'It is late, and everything is shut', i: 'bed', go: 'bed', hot: 1 });
   { const n = nextFest(), f = n.f; if (n.days === 0 && festNow()) o.push({ n: f.n, d: 'Today, in the square, until late', i: f.i, go: 'aim', aim: { b: 'fair' }, hot: 1 }); else if (n.days > 0 && n.days < 4 && !brought() && f.q === SE() % 4) { const h = d.goods[GOODS.indexOf(f.g)]; o.push({ n: `${f.n}: ${inDays(n.days).toLowerCase()}`, d: h >= f.k ? `You have the ${f.k} ${f.g} they need` : f.prep, i: f.i, go: 'aim', aim: { b: 'market', spot: 'buy' } }); } }
   { const L = ripe(); if (L.length) o.push({ n: `Choose a technique in ${SK[L[0]].n.toLowerCase()}`, d: 'You are good enough now to have your own way of doing it', i: L[0], go: 'tech' }); for (const q of deals()) if (q.p === S.P[S.me].at && !dealNo(q)) o.push({ n: `Deliver ${q.n} ${nameOf(q.k).toLowerCase()}`, d: `${dealPay(q)} crowns are waiting for you`, i: 'scroll', go: 'deals', hot: 1 }); }
+  { const n = duties().length; if (n) o.push({ n: n === 1 ? 'A matter of office is waiting' : `${n} matters of office are waiting`, d: deputy() ? `${deputy()!.n} will settle them if you do not` : 'People grow restless if nobody answers', i: 'scroll', go: 'duty' }); }
   const t = tourHere(); if (t) o.push({ n: 'A tournament is on', d: d.eq.horse ? 'Joust or fight on foot, once this season' : 'You can fight on foot, or come and watch', i: 'joust', go: 'aim', aim: { b: has('yard') ? 'yard' : 'barracks' } });
   if (c < 30) { const p = best(nearBy().filter(p => age(p) > 16 && !d.did['talk' + p.id]), p => p.rel + p.love); if (p) o.push({ n: `See ${p.n}`, d: 'You could use some company', i: 'talk', go: 'aim', aim: { p: p.id } }); }
   return o;

@@ -1,4 +1,5 @@
 /** The frame around the world: status, dock, labels, sheets, cards and short messages. */
+import { backdrop } from './scenes.ts';
 import { Color, SRGBColorSpace as RGB, Vector3 } from 'three';
 import { SEASONS } from '../sim/defs.ts';
 import { goalOf } from '../sim/plans.ts';
@@ -79,7 +80,7 @@ let cardEl: HTMLElement | null = null; export const cardOpen = () => !!cardEl;
 export function dropCard() { cardEl?.remove(); cardEl = null; }
 export function card(c: Card, pick: (p: Pick) => void, mid = false) {
   dropCard(); snd.play(c.mood === 'grand' ? 'grand' : c.mood === 'grave' ? 'bell' : c.mood === 'bad' ? 'bad' : c.mood === 'good' ? 'good' : 'page'); const m = c.mood === 'bad' || c.mood === 'grave' ? '.' + c.mood : '';
-  cardEl = h('div#card' + (mid ? '.mid' : ''), h('div.cd' + m, { role: 'dialog', 'aria-label': c.t }, h('div.hd', c.who ? face(c.who, 'lg') : ic(c.i), h('div', h('h2', c.t), h('p', c.d))), h('div.pk', c.ch.map((p, i) => h('button.row' + (c.ch.length === 1 || (i === 0 && !p.no && p.ic) ? '.a' : ''), { no: p.no, tap: () => { dropCard(); pick(p); } }, p.ic ? ic(p.ic) : null, h('div', h('b', p.n), p.no || p.sub ? h('small', p.no ?? p.sub) : null)))))); app.ui.append(cardEl);
+  cardEl = h('div#card' + (mid ? '.mid' : ''), h('div.cd' + m, { role: 'dialog', 'aria-label': c.t }, c.plain ? null : backdrop(c.i, '', c.t), h('div.hd', c.who ? face(c.who, 'lg') : ic(c.i), h('div', h('h2', c.t), h('p', c.d))), h('div.pk', c.ch.map((p, i) => h('button.row' + (c.ch.length === 1 || (i === 0 && !p.no && p.ic) ? '.a' : ''), { no: p.no, tap: () => { dropCard(); pick(p); } }, p.ic ? ic(p.ic) : null, h('div', h('b', p.n), p.no || p.sub ? h('small', p.no ?? p.sub) : null)))))); app.ui.append(cardEl);
 }
 /** Night, and then what yesterday came to. */
 export async function nightfall(q: Bed, rows: [string, string, string, string?][], place: () => void, more?: { n: string; f: () => void }) {

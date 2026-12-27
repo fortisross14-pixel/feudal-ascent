@@ -95,7 +95,11 @@ export class Town implements View {
         if (A?.k === 'house') { if (!hm || own.a[i - 1]?.k === 'house') continue; let w = 1; while (own.a[i + w]?.k === 'house') w++; const [n2, sc] = ([['b_cottage', 1], ['b_house2', 1], ['b_manor', 0.86], ['b_keep', 0.68]] as [string, number][])[hm.plot], [hx, hz] = at(lx + ((w - 1) * 5) / 2, -0.2); set(n2, hx, hz, r, 'home', mineP, sc); continue; }
         if (!A && own.r) { tiles.put('b_pegs', pal, px, 0, pz, r); continue; }
         if (!A) { tiles.put('b_pegs', mineP, px, 0, pz, r); const [bx, bz] = at(lx, 1.6); tiles.put('b_lotboard', mineP, bx, 0, bz, r); this.box.push({ x: bx, z: bz, w: 0.9, d: 0.2, r }); spot(`lot:${n}:${i}`, lx, 5, 3); continue; }
-        tiles.put('b_y_' + A.k, mineP, px, 0, pz, r); { const [wx, wz] = at(lx, -1.35); this.box.push({ x: wx, z: wz, w: 2.35, d: 2, r }); } spot(`lot:${n}:${i}`, lx, 5.6, 2.4); }
+        { // a yard shows how far it has come: goods stacked behind it, then a taller roof, your colours and lamps
+          const g = A.lv > 2 ? 1.12 : A.lv > 1 ? 1.05 : 1, put = (n: string, dx: number, dz: number, s = 1, a = 0) => { const [ax, az] = at(lx + dx, dz); tiles.put(n, mineP, ax, 0, az, r + a, s); }; tiles.put('b_y_' + A.k, mineP, px, 0, pz, r, g);
+          if (A.lv > 1) { put('p_stores', -1.95, -2.5); put('b_timberpile', 1.95, -2.75, 0.5, 0.2); }
+          if (A.lv > 2) { put('b_hay', 2.05, -1.75, 0.5, 0.6); for (const q2 of [-1, 1]) { put('b_banner', q2 * 2.3, 1.2, 0.5); const [ax, az] = at(lx + q2 * 2.3, 1.33); flag(tiles.at(ax, az), ax, 2.5, az, 0.6, 1.2, S.H[S.D.h].c1, S.H[S.D.h].c2, r); } } }
+        { const [wx, wz] = at(lx, -1.35); this.box.push({ x: wx, z: wz, w: 2.35, d: 2, r }); } spot(`lot:${n}:${i}`, lx, 5.6, 2.4); }
       { const [fx, fz] = at(-k * 2.5 - 0.05, 3.2); tiles.put('b_banner', mineP, fx, 0, fz, r, 0.62); flag(tiles.at(fx, fz), fx + q * 0.16, 3.1, fz + c * 0.16, 0.75, 1.5, S.H[S.D.h].c1, S.H[S.D.h].c2, r); }
     });
     if (walled) ground_();

@@ -20,6 +20,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      # the built game must open, start a life, save and find it again before anybody gets it
+      - run: npm install --no-save --no-package-lock playwright-core@1 && (npx vite preview --port 4173 & sleep 4; BROWSER=chrome timeout 400 node scripts/smoke.cjs)
       - uses: actions/configure-pages@v5
         with: { enablement: true }
       - uses: actions/upload-pages-artifact@v3

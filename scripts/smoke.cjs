@@ -1,0 +1,12 @@
+// The last look before a version goes out: open the built game, start a life, walk, sleep, save, reload. Any error stops the release.
+// node scripts/smoke.cjs [url]   (BROWSER=chrome uses the installed Chrome)
+const { chromium } = require(process.env.PW || 'playwright-core'), url = process.argv[2] || 'http://localhost:4173/';
+(async () => {
+  const b = await chromium.launch({ channel: process.env.BROWSER || undefined, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); let bad = 0; const say = (ok, n) => { console.log((ok ? 'ok   ' : 'FAIL ') + n); if (!ok) bad++; };
+  const one = async ([w, h]) => { const c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, serviceWorkers: 'block' }), p = await c.newPage(), errs = [], tag = `${w}x${h} `; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && !/favicon|WebGL|GPU|404/.test(m.text()) && errs.push(m.text()));
+    try { p.setDefaultTimeout(30000); await p.goto(url); await p.locator('.slot').first().click({ timeout: 60000 }); say(true, tag + 'opens'); await p.locator('[data-a=quick]').first().click({ timeout: 30000 }); await p.locator('.cd button').first().click({ timeout: 40000 }); await p.locator('#who').waitFor({ state: 'visible', timeout: 30000 }); say(true, tag + 'a life begins'); await p.waitForTimeout(1000);
+      for (let i = 0; i < 8; i++) { const n = p.locator('.cd button:not([no]):visible, .btn.a:visible').first(); if (await n.count()) await n.click({ timeout: 1500 }).catch(() => {}); await p.mouse.click(w * (0.35 + (i % 3) * 0.12), h * 0.6); await p.waitForTimeout(500); }
+      const saved = () => p.evaluate(() => new Promise(r => { const q = indexedDB.databases ? indexedDB.databases() : Promise.resolve([]); q.then(d => r(d.length + Object.keys(localStorage).length)); })); await p.waitForTimeout(1500); say((await saved()) > 0, tag + 'saves'); const over = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1); say(!over, tag + 'fits the screen'); await p.reload(); await p.waitForTimeout(4000); say((await p.locator('.slot:not(.empty)').count()) === 1, tag + 'finds the life again');
+    } catch (e) { say(false, tag + e.message.split('\n')[0]); } say(!errs.length, tag + 'no errors ' + errs.slice(0, 3).join(' | ').slice(0, 300)); await c.close().catch(() => {}); };
+  for (const s of [[1180, 820], [820, 1180]]) await one(s); await b.close(); process.exit(bad ? 1 : 0);
+})();

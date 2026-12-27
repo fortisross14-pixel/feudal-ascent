@@ -31,19 +31,27 @@ export const joustOver = (j: Joust, down: number) => down !== 0 || (j.pass >= 3 
 export type Plan = 'wall' | 'charge' | 'flank' | 'volley';
 export const PLAN: Record<Plan, { n: string; d: string; good: string }> = { wall: { n: 'Shield wall', d: 'Hold and let them break', good: 'Stops a charge' }, charge: { n: 'Charge', d: 'Everything, straight ahead', good: 'Rides down archers' }, flank: { n: 'Flank', d: 'Round the side, quietly', good: 'Turns a shield wall' }, volley: { n: 'Volley', d: 'Arrows until dusk', good: 'Thins a flanking force' } };
 const PB: Record<Plan, Plan> = { wall: 'charge', charge: 'volley', volley: 'flank', flank: 'wall' }, PL = Object.keys(PLAN) as Plan[];
-export interface Battle { a: number; b: number; a0: number; b0: number; ca: number; cb: number; qa: number; qb: number; ph: number; next: Plan; hint: Plan | null; ground: Plan; na: string; nb: string }
+export interface Battle { a: number; b: number; a0: number; b0: number; ca: number; cb: number; qa: number; qb: number; ph: number; next: Plan; hint: Plan | null; ground: Plan; na: string; nb: string; /** What you brought most of, how you spent the night, who rides beside you, and whether you turned back. */ kit?: Plan; night?: string; cap?: number; fled?: boolean }
 export function newBattle(a: number, b: number, ca: number, cb: number, na: string, nb: string, qa = 1, qb = 1): Battle { const f: Battle = { a: Math.round(a), b: Math.round(b), a0: Math.round(a), b0: Math.round(b), ca, cb, qa, qb, ph: 0, next: 'wall', hint: null, ground: pick(PL), na, nb }; scout(f); return f; }
-export function scout(f: Battle) { f.next = pick(PL); const r = rnd(), s = clamp(0.3 + f.ca / 120, 0.3, 0.92); f.hint = r < s ? f.next : r < s + 0.25 ? null : pick(PL); }
+export function scout(f: Battle) { f.next = pick(PL); const r = rnd(), s = clamp(0.3 + f.ca / 120 + (f.night === 'scout' ? 0.3 : 0), 0.3, 0.95); f.hint = r < s ? f.next : r < s + 0.25 ? null : pick(PL); }
 export const GROUND: Record<Plan, string> = { wall: 'A narrow ford: good for a wall', charge: 'Open meadow: good for a charge', flank: 'Woods on the left: good for flanking', volley: 'High ground: good for archers' };
 export function battlePhase(f: Battle, m: Plan): { a: Plan; b: Plan; la: number; lb: number; note: string; end: 0 | 1 | -1 } {
-  const e = f.next, k = (x: Plan, y: Plan) => (PB[x] === y ? 1.5 : PB[y] === x ? 0.68 : 1), x = f.a * f.qa * (0.55 + f.ca / 90) * k(m, e) * (f.ground === m ? 1.2 : 1) * rf(0.88, 1.14), y = f.b * f.qb * (0.55 + f.cb / 90) * k(e, m) * (f.ground === e ? 1.2 : 1) * rf(0.88, 1.14);
-  const la = Math.min(f.a, Math.round(f.a * clamp(0.24 * (y / x), 0.05, 0.62))), lb = Math.min(f.b, Math.round(f.b * clamp(0.24 * (x / y), 0.05, 0.62))); f.a -= la; f.b -= lb; f.ph++;
+  const e = f.next, k = (x: Plan, y: Plan) => (PB[x] === y ? 1.5 : PB[y] === x ? 0.68 : 1), x = f.a * f.qa * (0.55 + f.ca / 90) * k(m, e) * (f.ground === m ? 1.2 : 1) * (f.kit ? (f.kit === m ? 1.18 : 0.98) : 1) * rf(0.88, 1.14), y = f.b * f.qb * (0.55 + f.cb / 90) * k(e, m) * (f.ground === e ? 1.2 : 1) * rf(0.88, 1.14);
+  const la = Math.min(f.a, Math.round(f.a * clamp(0.24 * (y / x), 0.05, 0.62) * (f.night === 'dig' ? 0.78 : 1))), lb = Math.min(f.b, Math.round(f.b * clamp(0.24 * (x / y), 0.05, 0.62))); f.a -= la; f.b -= lb; f.ph++;
   const ra = f.a / f.a0, rb = f.b / f.b0, end = f.b < 1 || (rb < 0.34 && ra > rb) || (f.ph >= 3 && f.a * f.qa * ra >= f.b * f.qb * rb) ? 1 : f.a < 1 || ra < 0.3 || f.ph >= 3 ? -1 : 0; const note = PB[m] === e ? `${PLAN[m].n} beats ${PLAN[e].n.toLowerCase()}` : PB[e] === m ? `${PLAN[e].n} beats ${PLAN[m].n.toLowerCase()}` : 'The lines grind together'; if (!end) scout(f); return { a: m, b: e, la, lb, note, end };
 }
+export const NIGHTS: Record<string, { n: string; d: string; i: string }> = { feed: { n: 'A hot meal for all', d: 'They fight harder', i: 'dining' }, scout: { n: 'Send out scouts', d: 'You read their plans better', i: 'eye' }, dig: { n: 'Dig and carry stakes', d: 'You lose a fifth fewer', i: 'wall' }, talk: { n: 'Walk among the fires', d: 'As good as your command', i: 'talk' } };
+export const feedCost = (f: Battle) => Math.max(4, Math.round(f.a0 * 0.25));
+/** The evening before: what to bring, how to spend the night, and who rides beside you. */
+export function prepare(f: Battle, kit: Plan, night: string, cap?: { id: number; cmd: number }) { f.kit = kit; f.night = night; if (night === 'feed') f.qa *= 1.08; if (night === 'talk') f.qa *= 1 + f.ca / 900; if (cap) { f.cap = cap.id; f.ca = clamp(f.ca + cap.cmd / 7); } scout(f); }
+/** Turn round while there is still something to turn round with. */
+export const retreat = (f: Battle) => { f.fled = true; f.a = Math.max(1, Math.round(f.a * 0.94)); };
+export const pull = (p: Parley, l: Lever) => { l.used = true; l.run(); p.got += Math.round(l.gain); return p.got >= p.goal; };
 export const autoBattle = (f: Battle): boolean => { for (let i = 0; i < 6; i++) { const m = f.hint ? PL.find(p => PB[p] === f.hint)! : f.ground, r = battlePhase(f, m); if (r.end) return r.end > 0; } return false; };
 export const counter = (p: Plan) => PL.find(q => PB[q] === p)!;
 // ── words
-export interface Parley { id: number; n: string; tmp: number; goal: number; got: number; left: number; used: number[]; sk: Record<string, number>; charm: number; about: string }
+export interface Lever { n: string; sub: string; ic: string; gain: number; run: () => void; no?: string; used?: boolean }
+export interface Parley { lev?: Lever[]; id: number; n: string; tmp: number; goal: number; got: number; left: number; used: number[]; sk: Record<string, number>; charm: number; about: string }
 export const newParley = (id: number, n: string, tmp: number, goal: number, sk: (s: Skill) => number, charm: number, about: string): Parley => ({ id, n, tmp, goal: Math.round(clamp(goal, 35, 400)), got: 0, left: 5, used: [0, 0, 0, 0], sk: Object.fromEntries(TALK.map(t => [t.id, sk(t.s)])), charm, about });
 export const expectTalk = (p: Parley, i: number) => 22 * TASTE[p.tmp][i] * (0.55 + p.sk[TALK[i].id] / 80) * (0.8 + 1.7 * p.charm / (p.charm + 60)) * [1, 0.62, 0.38, 0.25, 0.2][p.used[i]];
 const LINES: string[][][] = [[['smile', 'You flatter well.'], ['frown', 'I have heard sweeter.']], [['smile', 'That is... sound.'], ['frown', 'Do not lecture me.']], [['smile', 'Now we are talking.'], ['frown', 'You think me for sale?']], [['smile', 'I see I have little choice.'], ['frown', 'Threats? Here?']]];
