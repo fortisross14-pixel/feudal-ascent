@@ -24,7 +24,7 @@ export const WORKS: Work[] = [
 export const WK = Object.fromEntries(WORKS.map(w => [w.id, w])) as Record<string, Work>;
 export const LVN = ['', 'Small', 'Good', 'Fine', 'Grand'];
 /** How much better a day pays when nobody else owns the walls, and what a hired hand keeps. */
-export const OWN = 1.7, WAGE = 0.6;
+export const OWN = 1.7, WAGE = 0.6, LEASE = 1.5, SHARE = 0.2;
 /** Areas a house takes, and what it is built of. */
 export const AREAS = [1, 2, 3, 3], HOUSEN = ['Cottage', 'Town house', 'Manor', 'Castle'];
 const HOUSEM: Mats[] = [[12, 6, 1], [70, 50, 12], [200, 270, 48], [520, 1420, 140]];
@@ -33,23 +33,38 @@ const SIZES: Record<PType, number[]> = { city: [3, 2, 3, 2, 2], town: [3, 2, 2],
 export const sizesOf = (p: number) => { const s = SIZES[PLACES[p].t]; return PLACES[p].cap ? [...s, 2] : s; };
 export const lots = () => (S.D.lots ??= []);
 export const lotOf = (n: number, p = me().at) => lots().find(l => l.p === p && l.n === n);
+/** Ground you own, not counting what you only rent. */
+export const owned = () => lots().filter(l => !l.r);
+export const leases = () => lots().filter(l => l.r);
 export const lotsIn = (p: number) => lots().filter(l => l.p === p);
 /** What a small lot costs, by the kind of place: about three years of a newcomer's savings there, once bed and board are paid. Bigger lots cost more, and each one you hold makes the next a little dearer. */
 const GROUND: Record<PType, number> = { village: 1500, mine: 1500, port: 1500, town: 1650, castle: 2100, city: 2200, fortress: 2600, abbey: 3200 }, BIGGER = 1.5;
-export const lotPrice = (n: number, pl: Place = here()) => Math.round((GROUND[pl.t] * (0.85 + pl.w / 400) * (sizesOf(pl.id)[n] === 3 ? BIGGER : 1) * (1 + 0.12 * lots().length)) / 10) * 10;
+export const lotPrice = (n: number, pl: Place = here()) => Math.round((GROUND[pl.t] * (0.85 + pl.w / 400) * (sizesOf(pl.id)[n] === 3 ? BIGGER : 1) * (1 + 0.12 * owned().length)) / 10) * 10;
 /** The cheapest free lot here. */
 export const lotFrom = (pl: Place = here()) => Math.min(...sizesOf(pl.id).map((_, n) => (lotOf(n, pl.id) ? 1e9 : lotPrice(n, pl))));
 /** Four fifths of what you paid. Land held since before prices rose is worth what it was then. */
-export const lotSale = (l: Lot) => Math.round((l.c ?? (sizesOf(l.p)[l.n] === 3 ? 95 : 60) * (S.L[l.p].t === 'city' ? 2 : 1)) * 0.8);
+export const lotSale = (l: Lot) => l.r ? 0 : Math.round((l.c ?? (sizesOf(l.p)[l.n] === 3 ? 95 : 60) * (S.L[l.p].t === 'city' ? 2 : 1)) * 0.8);
 export const yards = (l: Lot) => l.a.map((a, i) => ({ a, i })).filter(x => x.a && x.a.k !== 'house') as { a: Area; i: number }[];
 export const allYards = () => lots().flatMap(l => yards(l).map(y => ({ l, ...y })));
 export const houseOn = (l: Lot) => S.D.homes.find(h => h.p === l.p && h.lot === l.n);
 /** First of `k` free areas side by side, near `i` if it can be. A house being moved or grown may stand on its own ground. */
-export function room(l: Lot, k: number, i = 0, self = -1): number { const ok = (s: number) => { for (let q = s; q < s + k; q++) if (q >= l.a.length || (l.a[q] && !(l.a[q]!.k === 'house' && l.a[q]!.lv === self))) return false; return true; }; const L = l.a.map((_, s) => s).filter(ok).sort((a, b) => Math.abs(a - i) - Math.abs(b - i)); return L.length ? L[0] : -1; }
-export function buyLot(n: number): R { const pl = here(), c = lotPrice(n); if (lotOf(n)) return { t: 'Yours already', bad: 1 }; if (!can(c)) return { t: `Needs ${c} crowns`, bad: 1 }; pay(c); lots().push({ p: pl.id, n, a: Array.from({ length: sizesOf(pl.id)[n] }, () => null), c }); bump('lots'); fame(4); say(`You buy land at ${pl.n}.`, 'home', { me: 1 }); return { t: 'The land is yours', i: 'key', go: 'raise' }; }
-export function sellLot(l: Lot): R { if (l.a.some(Boolean)) return { t: 'Clear the land first', bad: 1 }; const v = lotSale(l); earn(v); S.D.lots = lots().filter(x => x !== l); return { t: `Sold for ${v} crowns`, i: 'coin', go: 'raise' }; }
+export function room(l: Lot, k: number, i = 0, self = -1): number { if (l.r) return -1; const ok = (s: number) => { for (let q = s; q < s + k; q++) if (q >= l.a.length || (l.a[q] && !(l.a[q]!.k === 'house' && l.a[q]!.lv === self))) return false; return true; }; const L = l.a.map((_, s) => s).filter(ok).sort((a, b) => Math.abs(a - i) - Math.abs(b - i)); return L.length ? L[0] : -1; }
+export function buyLot(n: number): R { const pl = here(), c = lotPrice(n); if (lotOf(n)?.r) return buyOut(lotOf(n)!); if (lotOf(n)) return { t: 'Yours already', bad: 1 }; if (!can(c)) return { t: `Needs ${c} crowns`, bad: 1 }; pay(c); lots().push({ p: pl.id, n, a: Array.from({ length: sizesOf(pl.id)[n] }, () => null), c }); bump('lots'); fame(4); say(`You buy land at ${pl.n}.`, 'home', { me: 1 }); return { t: 'The land is yours', i: 'key', go: 'raise' }; }
+export function sellLot(l: Lot): R { if (l.r) return leave(l); if (l.a.some(Boolean)) return { t: 'Clear the land first', bad: 1 }; const v = lotSale(l); earn(v); S.D.lots = lots().filter(x => x !== l); return { t: `Sold for ${v} crowns`, i: 'coin', go: 'raise' }; }
+// ── a corner of somebody else's land
+/** Rent for a season: a few shifts' pay. Tools for a small start come with it, second-hand. */
+export const leaseRent = (k: string, pl: Place = here()) => Math.round(clamp(3 + WK[k].price * 0.05 + pl.w / 25, 6, 14));
+export const leaseTools = (k: string) => Math.round(clamp(WK[k].price * 0.35, 20, 45));
+export const leaseNo = (): string => (leases().some(l => l.p === me().at) ? 'You rent a corner here already' : leases().length > 1 ? 'Two rented corners is all one person can run' : age(me()) < 16 ? 'Too young' : '');
+/** Friends who would go halves. */
+export const mates = () => nearBy().filter(p => age(p) > 17 && age(p) < 65 && p.rel >= 25 && p.st < 2 && !topOff(p) && !postAt(p)).sort((a, b) => b.rel - a.rel);
+export function lease(n: number, k: string, mate?: Person): R { const no = leaseNo() || noWork(WK[k], here().t), c = Math.round(leaseTools(k) * (mate ? 0.5 : 1)); if (no) return { t: no, bad: 1 }; if (lotOf(n)) return { t: 'Taken already', bad: 1 }; if (!can(c)) return { t: `Needs ${c} crowns`, bad: 1 }; pay(c); lots().push({ p: me().at, n, a: Array.from({ length: sizesOf(me().at)[n] }, (_, i) => (i ? null : { k, lv: 1, w: -1, last: 0 })), r: leaseRent(k), mate: mate?.id }); if (mate) { like(mate, 6); trust(mate, 8); } bump('lease'); say(`You rent a ${WK[k].n.toLowerCase()} at ${here().n}${mate ? `, going halves with ${mate.n}` : ''}.`, WK[k].i, { me: 1, big: 1 }); return { t: `Your ${WK[k].n.toLowerCase()} is ready to work`, i: WK[k].i, go: 'raise' }; }
+export function leave(l: Lot): R { const p = workerOf(l.a[0]!); S.D.lots = lots().filter(x => x !== l); if (p && !kin(p)) like(p, -4); return { t: 'You hand back the key', i: 'key', go: 'raise' }; }
+/** The rented corner becomes yours, with the whole lot round it. */
+export function buyOut(l: Lot): R { const c = lotPrice(l.n, S.L[l.p]); if (!can(c)) return { t: `Needs ${fmt(c)} crowns`, bad: 1 }; pay(c); delete l.r; delete l.mate; l.c = c; bump('lots'); fame(5); say(`The ground you rented at ${S.L[l.p].n} is yours now.`, 'home', { me: 1, big: 1 }); return { t: 'The land is yours', i: 'key', go: 'raise' }; }
+export const rents = () => leases().reduce((a, l) => a + l.r!, 0);
 /** Changes when the ground looks different. */
-export const landSig = (p: number) => lotsIn(p).map(l => l.n + ':' + l.a.map(a => (!a ? '-' : a.k === 'house' ? 'h' + (houseOn(l)?.plot ?? 0) : a.k)).join()).join('|');
+export const landSig = (p: number) => lotsIn(p).map(l => l.n + (l.r ? 'r' : ':') + l.a.map(a => (!a ? '-' : a.k === 'house' ? 'h' + (houseOn(l)?.plot ?? 0) : a.k)).join()).join('|');
 // ── materials: every place sells them, each cheaper where it comes from
 const near1 = (t: PType): Mats => (({ village: [0.75, 1, 1.1], abbey: [0.85, 0.9, 1.1], mine: [1.1, 0.6, 0.6], castle: [1, 0.8, 1], fortress: [1.1, 0.75, 0.9], city: [1.25, 1.2, 1.1], port: [1, 1.1, 0.9], town: [1, 1, 1] }) as Record<PType, Mats>)[t];
 export const matPrice = (i: number, pl: Place = here()) => Math.round(MATP[i] * near1(pl.t)[i] * 10) / 10;
@@ -94,16 +109,18 @@ export function sellHome(h: Home): R { const v = homeValue(h); earn(v); leaveLan
 export function settleIn(plot: number): R { let l = lotsIn(me().at).find(l => room(l, AREAS[plot]) >= 0); if (!l) { const n = sizesOf(me().at).findIndex((s, n) => s >= AREAS[plot] && !lotOf(n)); if (n < 0) return { t: 'No land left here', bad: 1 }; const r = buyLot(n); if (r.bad) return r; l = lotOf(n)!; } const r = buyMats(short(HOUSEM[plot])); return r.bad ? r : buildHouse(l, 0, plot); }
 // ── yards
 export const noWork = (w: Work, t: PType) => (w.not?.includes(t) ? 'No room for it inside city walls' : w.at && !w.at.includes(t) ? `Only in ${w.at.map(x => ({ city: 'cities', town: 'towns', abbey: 'abbeys', port: 'ports', mine: 'mining towns', fortress: 'fortresses', castle: 'castle towns', village: 'villages' })[x]).join(', ').replace(/, ([^,]*)$/, ' and $1')}` : '');
-export function buildWork(l: Lot, i: number, k: string): R { const w = WK[k], no = noWork(w, S.L[l.p].t); if (no) return { t: no, bad: 1 }; if (l.a[i]) return { t: 'Something stands there', bad: 1 }; if (!hasKit('w:' + k)) return { t: `Needs ${w.kit.toLowerCase()}. ${soldIn()}`, bad: 1 }; if (!hasMats(w.m)) return { t: `Needs ${matText(short(w.m))}`, bad: 1 }; use(w.m); putKit('w:' + k, -1); l.a[i] = { k, lv: 1, w: -1, last: 0 }; if (!S.D.stat.yard) say(`Your first ${w.n.toLowerCase()} opens at ${S.L[l.p].n}.`, 'coin', { me: 1, big: 1 }); bump('yard'); fame(3); return { t: `Your ${w.n.toLowerCase()} is ready to work`, i: w.i, go: 'raise' }; }
+export function buildWork(l: Lot, i: number, k: string): R { const w = WK[k], no = noWork(w, S.L[l.p].t); if (no) return { t: no, bad: 1 }; if (l.r) return { t: 'This ground is only rented', bad: 1 }; if (l.a[i]) return { t: 'Something stands there', bad: 1 }; if (!hasKit('w:' + k)) return { t: `Needs ${w.kit.toLowerCase()}. ${soldIn()}`, bad: 1 }; if (!hasMats(w.m)) return { t: `Needs ${matText(short(w.m))}`, bad: 1 }; use(w.m); putKit('w:' + k, -1); l.a[i] = { k, lv: 1, w: -1, last: 0 }; if (!S.D.stat.yard) say(`Your first ${w.n.toLowerCase()} opens at ${S.L[l.p].n}.`, 'coin', { me: 1, big: 1 }); bump('yard'); fame(3); return { t: `Your ${w.n.toLowerCase()} is ready to work`, i: w.i, go: 'raise' }; }
 export const growCost = (a: Area) => Math.round((WK[a.k].price * [0, 2, 6, 16][a.lv]) / 5) * 5, growMats = (a: Area): Mats => WK[a.k].m.map(v => v * (a.lv + 1)) as Mats;
-export function grow(l: Lot, i: number): R { const a = l.a[i]!, c = growCost(a), m = growMats(a); if (a.lv >= 4) return { t: 'As fine as it gets', bad: 1 }; if (!can(c)) return { t: `Needs ${c} crowns`, bad: 1 }; if (!hasMats(m)) return { t: `Needs ${matText(short(m))}`, bad: 1 }; pay(c); use(m); a.lv++; fame(3 * a.lv); return { t: `A ${LVN[a.lv].toLowerCase()} ${WK[a.k].n.toLowerCase()} now`, i: 'up', go: 'raise' }; }
+export function grow(l: Lot, i: number): R { const a = l.a[i]!, c = growCost(a), m = growMats(a); if (l.r) return { t: 'Buy the land first', bad: 1 }; if (a.lv >= 4) return { t: 'As fine as it gets', bad: 1 }; if (!can(c)) return { t: `Needs ${c} crowns`, bad: 1 }; if (!hasMats(m)) return { t: `Needs ${matText(short(m))}`, bad: 1 }; pay(c); use(m); a.lv++; fame(3 * a.lv); return { t: `A ${LVN[a.lv].toLowerCase()} ${WK[a.k].n.toLowerCase()} now`, i: 'up', go: 'raise' }; }
 /** Take it down. The tools go back on the cart, and half the stone and timber with them. */
-export function clearArea(l: Lot, i: number): R { const a = l.a[i]!, w = WK[a.k]; putKit('w:' + a.k, 1); const s = stockM(); w.m.forEach((v, q) => (s[q] += Math.round(v * a.lv * 0.5))); l.a[i] = null; return { t: `${w.n} taken down`, i: 'trash', go: 'raise' }; }
+export function clearArea(l: Lot, i: number): R { if (l.r) return leave(l); const a = l.a[i]!, w = WK[a.k]; putKit('w:' + a.k, 1); const s = stockM(); w.m.forEach((v, q) => (s[q] += Math.round(v * a.lv * 0.5))); l.a[i] = null; return { t: `${w.n} taken down`, i: 'trash', go: 'raise' }; }
+/** How much better than a day under somebody else's roof. */
+export const gainOf = (l: Lot) => (l.r ? LEASE * (l.mate !== undefined && live(l.mate) ? 1 - SHARE : 1) : OWN);
 /** The work a yard asks of whoever stands in it, at the pay of an owner. */
-export const ownJob = (l: Lot, i: number, a = l.a[i]!, lv = a.lv): Job => { const w = WK[a.k], j = JOB[w.j[lv - 1]]; return { ...j, n: w.n, b: 'home', act: w.act, tool: w.tool, pay: j.pay * OWN, own: `${l.n}:${i}` }; };
+export const ownJob = (l: Lot, i: number, a = l.a[i]!, lv = a.lv): Job => { const w = WK[a.k], j = JOB[w.j[lv - 1]]; return { ...j, n: w.n, b: 'home', act: w.act, tool: w.tool, pay: j.pay * gainOf(l), own: `${l.n}:${i}` }; };
 export const ownPay = (l: Lot, i: number, lv = l.a[i]!.lv, p = me()) => jobPay(ownJob(l, i, l.a[i]!, lv), p, S.L[l.p]);
 /** What the same day would pay under somebody else's roof. */
-export const plainPay = (l: Lot, i: number) => ownPay(l, i) / OWN;
+export const plainPay = (l: Lot, i: number) => ownPay(l, i) / gainOf(l);
 export const workNo = (a: Area) => (a.w >= 0 && live(a.w) ? `${live(a.w)!.n} works here now` : age(me()) < 16 ? 'Too young' : S.D.need[0] < 12 ? 'Too tired. Sleep first' : S.D.hr > 18 ? 'Work starts again in the morning' : '');
 export const workOwn = (l: Lot, i: number, hits = 0) => { S.D.stat.ownwork = (S.D.stat.ownwork ?? 0) + 1; return work(l.a[i] ? ownJob(l, i).id : '', hits, false, ownJob(l, i)); };
 /** A routine kept at your own yard. */
@@ -118,7 +135,7 @@ export const handNo = (p: Person) => (kin(p) || p.id === me().sp || (p.tru ?? 0)
 export function hire(l: Lot, i: number, p: Person): R { const no = handNo(p); if (no) return { t: no, bad: 1 }; const a = l.a[i]!; a.w = p.id; p.hired = 1; like(p, 6); trust(p, 6); bump('hands'); return { t: `${p.n} starts at once`, i: 'handshake', go: 'crew' }; }
 export const letGo = (l: Lot, i: number): R => { const p = workerOf(l.a[i]!); l.a[i]!.w = -1; if (p && !kin(p)) like(p, -6); return { t: p ? `${p.n} packs up` : 'Nobody works here now', i: 'check', go: 'crew' }; };
 export const yardInc = () => allYards().reduce((a, y) => a + handInc(y.l, y.i), 0);
-export const landWorth = () => lots().reduce((a, l) => a + lotSale(l) + yards(l).reduce((q, y) => q + WK[y.a.k].price * [0, 1, 2.4, 6, 16][y.a.lv], 0), 0);
+export const landWorth = () => lots().reduce((a, l) => a + lotSale(l) + yards(l).reduce((q, y) => q + (l.r ? 0.3 : 1) * WK[y.a.k].price * [0, 1, 2.4, 6, 16][y.a.lv], 0), 0);
 /** Once a season: count what came in, let people learn, and see who has gone. */
 export function landSeason() { for (const { l, i, a } of allYards()) { const p = live(a.w); if (a.w >= 0 && (!p || p.at !== l.p || topOff(p))) { if (p) say(`${p.n} leaves your ${WK[a.k].n.toLowerCase()} at ${S.L[l.p].n}.`, 'warning', { me: 1 }); a.w = -1; } a.last = Math.round(handInc(l, i)); if (p && a.w >= 0) { const j = ownJob(l, i); learn(p, j.s, base(p, j.s), 12); if (!kin(p)) trust(p, 1); } } }
 /** Things that can have good and bad days: big holdings and your own yards. */

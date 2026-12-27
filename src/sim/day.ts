@@ -3,6 +3,8 @@ import { DAYS, type Bld } from './defs.ts';
 import { chance, clamp, ri } from './rng.ts';
 import { JOB, LESSONS } from './defs.ts';
 import { routineJob } from './lots.ts';
+import { arcsDay } from './arcs.ts';
+import { ordersDay } from './orders.ts';
 import { D, S, age, bldsOf, can, family, heal, homeHere, lastSeason, lesson, like, live, lodging, me, milestones, mySeason, nearBy, offers, pay, residence, roll, roomLv, work, worldSeason, type Act, type R } from './game.ts';
 /** Hours a shift of work, a lesson, and the waking day. At DROP you fall asleep wherever you stand. */
 export const SHIFT = 5, LESSON = 3, WAKE = 6, DROP = 26;
@@ -25,7 +27,7 @@ const homely = () => { const h = homeHere(); return h ? family().filter(p => p.a
 /** Sleep. The next thing you know it is tomorrow. */
 export function night(q: Bed) {
   const d = S.D, late = Math.max(0, d.hr - 24), n = d.need, c0 = d.coin; S.day++; d.hr = q === 'faint' ? 9 : WAKE; d.did = {}; n[0] = { bed: clamp(100 - late * 10), camp: 80, rough: 62, faint: 48 }[q]; if (n[1] < 5) heal(-4); n[1] = clamp(n[1] - 12); n[2] = clamp(n[2] + (homely() ? 16 : -3)); heal({ bed: 2.2 + (homeHere() ? roomLv('bed') : 0), camp: 0, rough: -2, faint: -6 }[q]); if (q === 'faint') pay(Math.min(Math.max(0, d.coin), Math.round(Math.max(0, d.coin) * 0.04)));
-  const dawn = d.dawn; let turn: { inc: number; out: number } | null = null; if (S.day % DAYS === 0) { worldSeason(); mySeason(); turn = lastSeason(); } else if (S.day % DAYS === 3) roll(); if (S.day % DAYS) milestones(); if (S.P[S.me]?.d === undefined) for (const l of S.L) offers(l.id); woke.v = { q, coin: Math.round((c0 - dawn) * 10) / 10, turn }; d.dawn = d.coin;
+  const dawn = d.dawn; let turn: { inc: number; out: number } | null = null; if (S.day % DAYS === 0) { worldSeason(); mySeason(); turn = lastSeason(); } else if (S.day % DAYS === 3) roll(); if (S.day % DAYS) milestones(); if (S.P[S.me]?.d === undefined) { arcsDay(); ordersDay(); for (const l of S.L) offers(l.id); } woke.v = { q, coin: Math.round((c0 - dawn) * 10) / 10, turn }; d.dawn = d.coin;
 }
 /** Whole days away: on campaign, over parchment, at a long wedding. Somebody feeds you. */
 export function pass(days: number) { for (let i = 0; i < days && !S.over; i++) { night('camp'); const n = S.D.need; n[1] = Math.max(60, n[1]); n[2] = Math.max(45, n[2]); } }
@@ -64,9 +66,11 @@ export const roughActs = (): Act[] => [{ id: 'hay', n: 'Sleep in the hay', sub: 
 // ── letting time go by
 export const jobNow = () => { const r = S.D.routine; if (r?.t === 'own') return routineJob(r.id); const B = bldsOf(me().at); return r && B.includes(JOB[r.id]?.b) ? JOB[r.id] : null; };
 export const studyNow = () => { if (!S.D.study) return null; const [s, c, cap, h] = S.D.study.split('|'); return can(+c) && (h === '1' ? !!homeHere() : bldsOf(me().at).some(b => LESSONS[b]?.some(l => l[0] === s))) ? { s, c: +c, cap: +cap, home: h === '1' } : null; };
+/** What a day's food costs when there is no hearth of your own. */
+export const BOARD = 2;
 /** One ordinary day, lived without you having to steer it. */
 export function autoDay(): R {
   const d = S.D, j = jobNow(), l = studyNow(), f = d.fill ?? 'job'; let r: R; if (f === 'job' && j) r = work(j.id, 0, true, j.own ? j : undefined); else if (f === 'study' && l) r = lesson(l.s as never, l.c, l.cap, l.home, true); else { heal(2.5); r = { t: 'A quiet day', i: 'bed', act: 'sit' }; }
-  if (!homeHere()) pay(Math.min(1.5, Math.max(0, d.coin))); const sp = live(me().sp); if (sp && sp.at === me().at && residence()) { sp.love = clamp(sp.love + 0.8); like(sp, 0.4); } if (chance(0.5)) { const L = nearBy().filter(p => age(p) > 15); if (L.length) like(L[ri(0, L.length - 1)], ri(1, 3)); }
+  if (!homeHere()) pay(Math.min(BOARD, Math.max(0, d.coin))); const sp = live(me().sp); if (sp && sp.at === me().at && residence()) { sp.love = clamp(sp.love + 0.8); like(sp, 0.4); } if (chance(0.5)) { const L = nearBy().filter(p => age(p) > 15); if (L.length) like(L[ri(0, L.length - 1)], ri(1, 3)); }
   d.need = [85, 78, clamp(d.need[2] + ((sp ? 70 : 52) - d.need[2]) * 0.4)]; night(myBed() ? 'bed' : 'camp'); return r;
 }

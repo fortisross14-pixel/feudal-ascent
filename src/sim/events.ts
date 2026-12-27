@@ -9,6 +9,7 @@ const ok = (n = 'Good', run: () => R | void = () => {}): Pick => ({ n, run });
 const need = (c: number) => (can(c) ? undefined : `Needs ${fmt(c)}`);
 type F = (a: any) => Card | null;
 const E: Record<string, F> = {
+  orderlate: a => { const p = live(a.p); return { t: 'Too late', d: `You promised ${p ? p.n : 'somebody'} ${a.w}, and the day has passed.`, i: 'hourglass', who: p, mood: 'bad', ch: [{ n: 'Say sorry', sub: 'They will get over it, slowly', run: () => { if (p) like(p, 3); } }] }; },
   goal: a => { const g = GOALS.find(x => x.id === a.g)!; return { t: g.n, d: 'Done. People begin to say your name differently.', i: g.i, mood: 'good', ch: [ok('Onward')] }; },
   mastery: a => ({ t: `${RANKS[a.r]} of ${SK[a.s as Skill].n}`, d: a.r >= 6 ? 'There may be no better living.' : a.r >= 5 ? 'Strangers travel to watch you work.' : 'Others start asking you for advice.', i: a.s, mood: a.r >= 5 ? 'grand' : 'good', ch: [ok('It took years')] }),
   rank: a => { const t = TRACKS[a.t as Track], kn = a.t === 'arms' && a.n === 3; return { t: kn ? `Rise, ${titled(me())}` : t.r[a.n], d: kn ? 'A flat blade on each shoulder. You came in on foot.' : `You rise in ${t.n === 'Letters' ? 'the world of letters' : t.n.toLowerCase()}. Pay rises with you.`, i: a.t === 'arms' ? 'knight' : a.t === 'guild' ? 'guildmaster' : a.t === 'faith' ? 'priest' : a.t === 'study' ? 'scholarship' : 'chancellor', mood: kn ? 'grand' : 'good', ch: [ok('With pride')] }; },

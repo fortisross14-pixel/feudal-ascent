@@ -92,6 +92,7 @@ export class Town implements View {
       if (!own) { for (let i = 0; i < k; i++) { const [px, pz] = at((i - (k - 1) / 2) * 5, 0); tiles.put('b_pegs', pal, px, 0, pz, r); } const [bx, bz] = at(0, 1.7); tiles.put('b_lotboard', pal, bx, 0, bz, r); this.box.push({ x: bx, z: bz, w: 0.9, d: 0.2, r }); spot(`lot:${n}`, 0, 5, 3.1); return; }
       const hm = houseOn(own); for (let i = 0; i < k; i++) { const lx = (i - (k - 1) / 2) * 5, A = own.a[i], [px, pz] = at(lx, 0);
         if (A?.k === 'house') { if (!hm || own.a[i - 1]?.k === 'house') continue; let w = 1; while (own.a[i + w]?.k === 'house') w++; const [n2, sc] = ([['b_cottage', 1], ['b_house2', 1], ['b_manor', 0.86], ['b_keep', 0.68]] as [string, number][])[hm.plot], [hx, hz] = at(lx + ((w - 1) * 5) / 2, -0.2); set(n2, hx, hz, r, 'home', mineP, sc); continue; }
+        if (!A && own.r) { tiles.put('b_pegs', pal, px, 0, pz, r); continue; }
         if (!A) { tiles.put('b_pegs', mineP, px, 0, pz, r); const [bx, bz] = at(lx, 1.6); tiles.put('b_lotboard', mineP, bx, 0, bz, r); this.box.push({ x: bx, z: bz, w: 0.9, d: 0.2, r }); spot(`lot:${n}:${i}`, lx, 5, 3); continue; }
         tiles.put('b_y_' + A.k, mineP, px, 0, pz, r); { const [wx, wz] = at(lx, -1.35); this.box.push({ x: wx, z: wz, w: 2.35, d: 2, r }); } spot(`lot:${n}:${i}`, lx, 5.6, 2.4); }
       { const [fx, fz] = at(-k * 2.5 - 0.05, 3.2); tiles.put('b_banner', mineP, fx, 0, fz, r, 0.62); flag(tiles.at(fx, fz), fx + q * 0.16, 3.1, fz + c * 0.16, 0.75, 1.5, S.H[S.D.h].c1, S.H[S.D.h].c2, r); }
