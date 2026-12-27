@@ -5,6 +5,8 @@ import { JOB, LESSONS } from './defs.ts';
 import { routineJob } from './lots.ts';
 import { arcsDay } from './arcs.ts';
 import { ordersDay } from './orders.ts';
+import { festNight } from './calendar.ts';
+import { moments, owed } from './moments.ts';
 import { D, S, age, bldsOf, can, family, heal, homeHere, lastSeason, lesson, like, live, lodging, me, milestones, mySeason, nearBy, offers, pay, residence, roll, roomLv, work, worldSeason, type Act, type R } from './game.ts';
 /** Hours a shift of work, a lesson, and the waking day. At DROP you fall asleep wherever you stand. */
 export const SHIFT = 5, LESSON = 3, WAKE = 6, DROP = 26;
@@ -26,8 +28,8 @@ export const woke: { v: { q: Bed; coin: number; turn: { inc: number; out: number
 const homely = () => { const h = homeHere(); return h ? family().filter(p => p.at === h.p).length : 0; };
 /** Sleep. The next thing you know it is tomorrow. */
 export function night(q: Bed) {
-  const d = S.D, late = Math.max(0, d.hr - 24), n = d.need, c0 = d.coin; S.day++; d.hr = q === 'faint' ? 9 : WAKE; d.did = {}; n[0] = { bed: clamp(100 - late * 10), camp: 80, rough: 62, faint: 48 }[q]; if (n[1] < 5) heal(-4); n[1] = clamp(n[1] - 12); n[2] = clamp(n[2] + (homely() ? 16 : -3)); heal({ bed: 2.2 + (homeHere() ? roomLv('bed') : 0), camp: 0, rough: -2, faint: -6 }[q]); if (q === 'faint') pay(Math.min(Math.max(0, d.coin), Math.round(Math.max(0, d.coin) * 0.04)));
-  const dawn = d.dawn; let turn: { inc: number; out: number } | null = null; if (S.day % DAYS === 0) { worldSeason(); mySeason(); turn = lastSeason(); } else if (S.day % DAYS === 3) roll(); if (S.day % DAYS) milestones(); if (S.P[S.me]?.d === undefined) { arcsDay(); ordersDay(); for (const l of S.L) offers(l.id); } woke.v = { q, coin: Math.round((c0 - dawn) * 10) / 10, turn }; d.dawn = d.coin;
+  const d = S.D, late = Math.max(0, d.hr - 24), n = d.need, c0 = d.coin; festNight(S.day); S.day++; d.hr = q === 'faint' ? 9 : WAKE; d.did = {}; n[0] = { bed: clamp(100 - late * 10), camp: 80, rough: 62, faint: 48 }[q]; if (n[1] < 5) heal(-4); n[1] = clamp(n[1] - 12); n[2] = clamp(n[2] + (homely() ? 16 : -3)); heal({ bed: 2.2 + (homeHere() ? roomLv('bed') : 0), camp: 0, rough: -2, faint: -6 }[q]); if (q === 'faint') pay(Math.min(Math.max(0, d.coin), Math.round(Math.max(0, d.coin) * 0.04)));
+  const dawn = d.dawn; let turn: { inc: number; out: number } | null = null; if (S.day % DAYS === 0) { worldSeason(); mySeason(); turn = lastSeason(); } else if (S.day % DAYS === 3) roll(); if (S.day % DAYS) milestones(); if (S.P[S.me]?.d === undefined) { arcsDay(); ordersDay(); owed(); moments(); for (const l of S.L) offers(l.id); } woke.v = { q, coin: Math.round((c0 - dawn) * 10) / 10, turn }; d.dawn = d.coin;
 }
 /** Whole days away: on campaign, over parchment, at a long wedding. Somebody feeds you. */
 export function pass(days: number) { for (let i = 0; i < days && !S.over; i++) { night('camp'); const n = S.D.need; n[1] = Math.max(60, n[1]); n[2] = Math.max(45, n[2]); } }

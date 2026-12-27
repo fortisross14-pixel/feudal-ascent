@@ -1,4 +1,5 @@
 /** Land of your own. Every place has a few lots; a lot holds two or three areas; an area holds a house or a yard you work, or hire somebody to work. */
+import { festDay } from './calendar.ts';
 import { FAMS, JOB, PLACES, PLOTS, RANKS, RM, ROOMS, SK, rankOf, type Bld, type Job, type PType } from './defs.ts';
 import { clamp } from './rng.ts';
 import { S, age, base, bldsOf, bump, can, earn, fame, fit, fmt, here, homeHere, jobPay, jobSkill, kin, learn, like, live, me, mine, nearBy, pay, people, postOf, residence, roadH, say, topOff, trust, work, type Act, type Area, type Home, type Lot, type Person, type Place, type R } from './game.ts';
@@ -64,7 +65,7 @@ export function leave(l: Lot): R { const p = workerOf(l.a[0]!); S.D.lots = lots(
 export function buyOut(l: Lot): R { const c = lotPrice(l.n, S.L[l.p]); if (!can(c)) return { t: `Needs ${fmt(c)} crowns`, bad: 1 }; pay(c); delete l.r; delete l.mate; l.c = c; bump('lots'); fame(5); say(`The ground you rented at ${S.L[l.p].n} is yours now.`, 'home', { me: 1, big: 1 }); return { t: 'The land is yours', i: 'key', go: 'raise' }; }
 export const rents = () => leases().reduce((a, l) => a + l.r!, 0);
 /** Changes when the ground looks different. */
-export const landSig = (p: number) => lotsIn(p).map(l => l.n + (l.r ? 'r' : ':') + l.a.map(a => (!a ? '-' : a.k === 'house' ? 'h' + (houseOn(l)?.plot ?? 0) : a.k)).join()).join('|');
+export const landSig = (p: number) => lotsIn(p).map(l => l.n + (l.r ? 'r' : ':') + l.a.map(a => (!a ? '-' : a.k === 'house' ? 'h' + (houseOn(l)?.plot ?? 0) : a.k)).join()).join('|') + (p === S.P[S.me]?.at && festDay() ? '!f' : '');
 // ── materials: every place sells them, each cheaper where it comes from
 const near1 = (t: PType): Mats => (({ village: [0.75, 1, 1.1], abbey: [0.85, 0.9, 1.1], mine: [1.1, 0.6, 0.6], castle: [1, 0.8, 1], fortress: [1.1, 0.75, 0.9], city: [1.25, 1.2, 1.1], port: [1, 1.1, 0.9], town: [1, 1, 1] }) as Record<PType, Mats>)[t];
 export const matPrice = (i: number, pl: Place = here()) => Math.round(MATP[i] * near1(pl.t)[i] * 10) / 10;

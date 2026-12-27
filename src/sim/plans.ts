@@ -1,8 +1,9 @@
 /** What you mean to do with yourself: a few projects of your own choosing, broken into steps, and what would be sensible today. */
-import { BN, FAMS, GR, JOB, JOBS, LVSK, RANKS, SI, SK, SKILLS, rankOf, type Bld, type Fam, type Skill } from './defs.ts';
+import { brought, festNow, inDays, nextFest } from './calendar.ts';
+import { BN, FAMS, GOODS, GR, JOB, JOBS, LVSK, RANKS, SI, SK, SKILLS, rankOf, type Bld, type Fam, type Skill } from './defs.ts';
 import type { Where } from './arcs.ts';
 import { asks, inGuild, GUILDB, nextIn, open, served, shifts } from './jobs.ts';
-import { GOALS, S, age, allYards, base, bldsOf, fame, fmt, here, homeHere, jobPay, keeperOf, kin, leaseTools, live, lotFrom, lotOf, me, meals, nearBy, noWork, owned, rentCost, say, sizesOf, tourHere, type Goal } from './game.ts';
+import { GOALS, S, SE, age, allYards, base, bldsOf, fame, fmt, here, homeHere, jobPay, keeperOf, kin, leaseTools, live, lotFrom, lotOf, me, meals, nearBy, noWork, owned, rentCost, say, sizesOf, tourHere, type Goal } from './game.ts';
 import { cityNear, lots, WORKS } from './lots.ts';
 import { best, clamp, hash } from './rng.ts';
 /** k: the kind, a: what or who it is about, s: the day you took it on, p: set aside for now. */
@@ -55,6 +56,7 @@ export function today(): Tip[] {
   const d = S.D, o: Tip[] = [], [r, f, c] = d.need, meal = (['tavern', 'market', 'farm'] as Bld[]).find(b => has(b) && meals(b).some(a => !a.no));
   if (f < 40) { if (homeHere()) o.push({ n: 'Eat at home', d: 'Your food is running low', i: 'dining', go: 'home', hot: 1 }); else if (meal) o.push({ n: 'Get something to eat', d: `At the ${BN[meal].toLowerCase()}`, i: 'dining', go: 'aim', aim: { b: meal, spot: 'host' }, hot: 1 }); }
   if (d.hr >= 20 || r < 25) o.push({ n: 'Go to bed', d: r < 25 ? 'You are worn out' : 'It is late, and everything is shut', i: 'bed', go: 'bed', hot: 1 });
+  { const n = nextFest(), f = n.f; if (n.days === 0 && festNow()) o.push({ n: f.n, d: 'Today, in the square, until late', i: f.i, go: 'aim', aim: { b: 'fair' }, hot: 1 }); else if (n.days > 0 && n.days < 4 && !brought() && f.q === SE() % 4) { const h = d.goods[GOODS.indexOf(f.g)]; o.push({ n: `${f.n}: ${inDays(n.days).toLowerCase()}`, d: h >= f.k ? `You have the ${f.k} ${f.g} they need` : f.prep, i: f.i, go: 'aim', aim: { b: 'market', spot: 'buy' } }); } }
   const t = tourHere(); if (t) o.push({ n: 'A tournament is on', d: d.eq.horse ? 'Joust or fight on foot, once this season' : 'You can fight on foot, or come and watch', i: 'joust', go: 'aim', aim: { b: has('yard') ? 'yard' : 'barracks' } });
   if (c < 30) { const p = best(nearBy().filter(p => age(p) > 16 && !d.did['talk' + p.id]), p => p.rel + p.love); if (p) o.push({ n: `See ${p.n}`, d: 'You could use some company', i: 'talk', go: 'aim', aim: { p: p.id } }); }
   return o;
