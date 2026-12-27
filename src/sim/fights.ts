@@ -10,7 +10,7 @@ export interface Duel { a: Fighter; b: Fighter; next: Move; hint: Move | null; t
 /** You read your opponent as well as your sword arm allows. The hint can be wrong. */
 export function plan(d: Duel) { const w = d.b.sk / 200, c = d.lastA ? (MV.find(m => BEATS[m] === d.lastA) as Move) : null; d.next = c && chance(w) ? c : pick(MV); const see = clamp(0.4 + d.a.sk / 130 - d.b.sk / 260, 0.34, 0.95), r = rnd(); d.hint = r < see ? d.next : r < see + 0.18 ? null : pick(MV); }
 export const newDuel = (a: Fighter, b: Fighter): Duel => { const d: Duel = { a, b, next: 'strike', hint: null, turn: 0 }; plan(d); return d; };
-const blow = (x: Fighter, y: Fighter) => Math.max(3, Math.round(21 * (0.6 + x.str / 28) * (0.6 + x.sk / 85) * rf(0.8, 1.2) / (1 + y.df / 34)));
+const blow = (x: Fighter, y: Fighter) => Math.max(3, Math.round(25 * (0.6 + x.str / 28) * (0.6 + x.sk / 85) * rf(0.8, 1.2) / (1 + y.df / 34)));
 export interface Round { a: Move; b: Move; dmgA: number; dmgB: number; note: string; end: 0 | 1 | -1 }
 export function duelMove(d: Duel, m: Move): Round {
   const f = d.next; let dmgA = 0, dmgB = 0, note = '';

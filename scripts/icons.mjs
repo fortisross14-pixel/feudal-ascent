@@ -32,6 +32,10 @@ king:throne-king duke:crenel-crown count:jewel-crown baron:queen-crown mayor:med
 strike:sword-slice guard:guards feint:domino-mask joust:mounted-knight charge:charging-bull wall:stone-wall flank:divert volley:arrow-cluster wound:bleeding-wound victory:trophy army:pikeman
 # house charges
 c_tower:stone-tower c_stag:stag-head c_wolf:wolf-head c_bear:bear-head c_raven:raven c_lion:lion c_boar:boar c_fish:flying-trout c_oak:oak c_wheat:wheat c_sun:sun c_moon:moon c_star:polar-star c_rose:rose c_key:key c_anchor:anchor c_hammer:claw-hammer c_swords:crossed-swords c_horse:horse-head c_serpent:snake
+# objects
+i_scythe:scythe i_hammer:warhammer i_saw:hand-saw i_shears:shears i_pick:war-pick i_ledger:notebook i_mortar:pestle-mortar i_book:book-cover c_scales:scales i_lute:harp i_brush:comb i_compass:compass i_lockpick:lockpicks i_whet:stone-block i_horn:hunting-horn i_beads:prayer-beads i_neck1:primitive-necklace i_neck2:feather-necklace i_neck3:pearl-necklace i_neck4:emerald-necklace i_belt:belt-buckles i_gloves:gloves i_ribbon:ribbon i_medal:medal i_fang:fangs i_ring:ring i_pend:gem-pendant i_crystal:crystal-cluster
+i_apple:shiny-apple i_bread:bread i_cheese:cheese-wedge i_eggs:big-egg i_sausage:sausage i_pie:pie-slice i_fish:fish-cooked i_berries:berries-bowl i_honey:honeypot i_cake:cake-slice i_beer:beer-bottle i_wine:wine-bottle i_tea:teapot i_bandage:bandage-roll i_tonic:standing-potion i_soap:soap i_flowers:flowers i_rose:rose i_comb:comb i_candle:candle-light i_mirror:mirror-mirror i_perfume:perfume-bottle i_spoon:spoon i_purse:swap-bag i_box:cardboard-box-closed i_chess:chess-knight i_doll:matryoshka-dolls i_top:spinning-top i_flute:flute i_pearl:oyster-pearl i_bird:dove i_amber:amber-mosquito i_scroll:tied-scroll i_tusk:ivory-tusks i_oil:olive i_orange:orange i_feather:feather
+i_pour:beer-stein i_ore:ore i_herb1:mushroom i_herb2:vanilla-flower i_herb3:sprout i_herb4:cotton-flower i_herb5:maple-leaf i_herb6:daisy i_rat:rat i_cow:cow i_crow:raven i_mask:domino-mask
 # fallback
 unknown:perspective-dice-six-faces-random
 `;
