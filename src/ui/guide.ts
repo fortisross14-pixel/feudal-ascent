@@ -1,5 +1,5 @@
 /** Where to go next: the first day's lessons, then whatever errand is in hand. Draws the arrow and lights up buttons. */
-import { BN, GEAR, GR, JOB, type Bld } from '../sim/defs.ts';
+import { BN, GR, JOB, type Bld } from '../sim/defs.ts';
 import * as G from '../sim/game.ts';
 import { D, S, age, live, me, mine, type Person } from '../sim/game.ts';
 import { EK, mineE, offers, todo } from '../sim/errands.ts';
@@ -12,8 +12,8 @@ export const seen = { self: false, lived: false }; let friend = -1, start: { x: 
 export const lesson = () => (D().tut === undefined ? -1 : D().tut!);
 export const forget = () => { friend = -1; start = null; cache.k = ''; seen.self = seen.lived = false; };
 /** The work you would do best here. */
-export function bestJob() { let b = '', id = '', v = 0; for (const x of G.bldsOf(me().at)) for (const a of G.acts(x)) if (a.grp === 'Work' && !a.no) { const p = G.jobPay(JOB[a.id.slice(4)]); if (p > v) { v = p; b = x; id = a.id; } } return b ? { b, id } : null; }
-const cheap = () => GEAR.filter(g => G.bldsOf(me().at).includes(g.at as Bld) && G.usable(g) && !D().inv.includes(g.id) && g.slot !== 'horse' && (g.ch ?? 0) >= 0 && ((g.ch ?? 0) + (g.df ?? 0) + (g.st ?? 0) > 0 || !!g.sk) && !G.barred(g)).sort((a, b) => a.price - b.price)[0];
+export function bestJob() { let b = '', id = '', v = 0; for (const x of G.bldsOf(me().at)) for (const a of G.acts(x)) if (a.id.startsWith('job:') && !a.no) { const p = G.jobPay(JOB[a.id.slice(4)]); if (p > v) { v = p; b = x; id = a.id; } } return b ? { b, id } : null; }
+const cheap = () => G.bldsOf(me().at).filter(b => G.isOpen(b)).flatMap(b => G.stock(b).gear.map(g => ({ ...g, at: b }))).filter(g => !D().inv.includes(g.id) && g.slot !== 'horse' && (g.ch ?? 0) >= 0 && ((g.ch ?? 0) + (g.df ?? 0) + (g.st ?? 0) > 0 || !!g.sk) && !G.barred(g)).sort((a, b) => a.price - b.price)[0];
 const lodge = () => (app.lodge.tavern ? 'tavern' : app.lodge.let ? 'let' : '');
 function newFriend(): Person | null { const p = live(friend); if (p && p.at === me().at) return p; const t = app.town; if (!t?.you) return null; const L = t.walkers.filter(w => age(w.p) > 16 && age(w.p) < 60 && !mine(w.p) && w.p.st < 2 && w.p.rel > -5 && w.p.tmp !== 5).sort((a, b) => Math.hypot(a.x - t.you!.x, a.z - t.you!.z) - Math.hypot(b.x - t.you!.x, b.z - t.you!.z)); if (!L.length) return null; friend = L[0].p.id; t.pin(friend); return L[0].p; }
 const meal = () => (['tavern', 'market', 'farm'] as const).find(b => G.bldsOf(me().at).includes(b) && G.meals(b).length) ?? '';
@@ -50,7 +50,7 @@ function light(sel?: string) { const e = sel ? document.querySelector(sel) : nul
 /** Point the arrow. Called a few times a second, since people wander. */
 export function aimAt(s: Step | null) {
   const v = app.town ?? app.room ?? app.home, you = v?.you, a = s?.aim; light(cardOpen() ? undefined : app.map && lesson() >= 0 && !app.busy ? '#dock button.on' : a?.ui); if (!you) return; if (!a || app.busy || app.run) { you.guide(null); return; }
-  if (app.town) { const t = app.town; if (a.xz) you.guide({ ...a.xz, y: 1.4 }); else if (a.p !== undefined) { const w = live(a.p) && t.where(S.P[a.p]); if (w) { t.pin(a.p); if (Math.hypot(w.x - you.x, w.z - you.z) < 1.8 && document.querySelector('#sheet')) you.guide(null); else you.guide({ x: w.x, z: w.z, y: 2.5, who: a.p }); } else you.guide(null); } else if (a.b) { const q = t.spotOf(a.b); you.guide(q ? { x: q.dx, z: q.dz, y: 2.1, door: a.b } : null); } else if (a.out) { const e = [...t.exits].sort((x, y) => Math.hypot(x.x - you.x, x.z - you.z) - Math.hypot(y.x - you.x, y.z - you.z))[0]; you.guide(e ? { x: e.x, z: e.z, y: 2.6 } : null); } else you.guide(null); }
+  if (app.town) { const t = app.town; if (a.xz) you.guide({ ...a.xz, y: 1.4 }); else if (a.p !== undefined) { const w = live(a.p) && t.where(S.P[a.p]); if (w) { t.pin(a.p); if (Math.hypot(w.x - you.x, w.z - you.z) < 1.8 && document.querySelector('#sheet')) you.guide(null); else you.guide({ x: w.x, z: w.z, y: 2.5, who: a.p }); } else { const q = live(a.p) ? t.spotOf(G.whereIs(S.P[a.p])) : undefined; you.guide(q ? { x: q.dx, z: q.dz, y: 2.1, door: q.id } : null); } } else if (a.b) { const q = t.spotOf(a.b); you.guide(q ? { x: q.dx, z: q.dz, y: 2.1, door: a.b } : null); } else if (a.out) { const e = [...t.exits].sort((x, y) => Math.hypot(x.x - you.x, x.z - you.z) - Math.hypot(y.x - you.x, y.z - you.z))[0]; you.guide(e ? { x: e.x, z: e.z, y: 2.6 } : null); } else you.guide(null); }
   else if (app.room) { const r = app.room; if (document.querySelector('#sheet')) { you.guide(null); return; } if (a.p !== undefined && live(a.p) && r.where(S.P[a.p])) { const w = r.where(S.P[a.p])!; you.guide({ x: w.x, z: w.z, y: 2.4, who: a.p }); return; } if (a.b === r.id && a.spot) { const q = r.at(a.spot); if (q) { you.guide({ x: q.x, z: q.z, y: 2.3 }); return; } if (r.host) { you.guide({ x: r.host.x, z: r.host.z, y: 2.4, who: r.host.p.id }); return; } you.guide({ x: r.plan.host[0], z: r.plan.host[1] + 1.2, y: 2.3 }); return; } if (a.ui && !a.b && a.p === undefined && !a.xz) you.guide(null); else you.guide({ x: r.door.x, z: r.door.z, y: 1.2 }); }
   else if (app.home) you.guide(a.ui && !a.b && a.p === undefined ? null : app.home.out());
 }

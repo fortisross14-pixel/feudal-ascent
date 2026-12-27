@@ -7,7 +7,7 @@ import { flag, freeTree, GR, kpal, land, noise, Smoke, smooth, Tiles, topOf } fr
 import { WATER, ground, hitPillar, type Anchor, type View } from './stage.ts';
 import { crownUp, geoOf, headOf, lookOf, sizeOf } from './looks.ts';
 import { BN, KINGDOMS, PLACES, type Bld } from '../sim/defs.ts';
-import { D, S, SE, age, bldsOf, homeHere, live, mine, nearBy, topOff, OFFW, type Person } from '../sim/game.ts';
+import { D, S, SE, age, bldsOf, homeHere, live, mine, nearBy, topOff, OFFW, part, whereIs, type Person } from '../sim/game.ts';
 import { Hero, hitBox } from './hero.ts';
 import { Nav, type Obb } from './nav.ts';
 import { hash } from '../sim/rng.ts';
@@ -24,7 +24,7 @@ const over = (a: Obb, b: Obb, pad = 0.5) => { const ax = (r: number): V2[] => [[
 /** The worn, lit patch in front of every door. */
 const STEP_ = (() => { const g = new THREE.RingGeometry(0.42, 0.6, 24).rotateX(-Math.PI / 2); (g as any).keep = 1; return g; })();
 interface Node { x: number; z: number; to: number[] }
-interface Walker { p: Person; b: Batch; x: number; z: number; ry: number; path: V2[]; wait: number; act: Act; act2: Act; sc: number; hd: number; seed: number; home: number; sp: number; talk?: number; tip: THREE.Vector3; pin?: boolean }
+interface Walker { p: Person; b: Batch; x: number; z: number; ry: number; path: V2[]; wait: number; act: Act; act2: Act; sc: number; hd: number; seed: number; home: number; sp: number; talk?: number; tip: THREE.Vector3; pin?: boolean; exit?: V2 }
 export class Town implements View {
   root = new THREE.Group(); free?: boolean; cam; lim; sh = 34; anchors: Anchor[] = []; spots: Spot[] = []; tris = 0; id: number; private nodes: Node[] = []; walkers: Walker[] = []; you: Hero | null = null; nav!: Nav; exits: { x: number; z: number }[] = []; hold = false; want = new Set<number>(); season = SE() % 4; private gy: (x: number, z: number) => number = () => 0; hens: { x: number; z: number; r: number; t: number; s: number; m: number }[] = []; chase = false; onHen: () => void = () => {}; onExit: () => void = () => {}; onWalk: () => void = () => {}; glint: THREE.Mesh | null = null; private P = pose(); private box: Obb[] = []; private spin: [THREE.Mesh, number][] = []; private beasts: { b: Batch; a: { x: number; z: number; r: number; t: number; s: number; m: number }[]; hop: number }[] = []; 
   onBuilding: (b: string) => void = () => {}; onPerson: (p: Person) => void = () => {}; private last!: { x: number; z: number; r: number; dx: number; dz: number; h: number; o: Obb }; private bob: [THREE.Object3D, number][] = [];
@@ -96,17 +96,27 @@ export class Town implements View {
     if (live_) { const M = new THREE.InstancedMesh(STEP_, new THREE.MeshBasicMaterial({ color: 0xffe29a, transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false }), this.spots.length), o = new THREE.Object3D(); this.spots.forEach((s, i) => { o.position.set(s.dx, gy(s.dx, s.dz) + 0.05, s.dz); o.rotation.y = s.r; o.updateMatrix(); M.setMatrixAt(i, o.matrix); }); M.frustumCulled = false; root.add(M); }
     this.want = want; this.people(); this.cam = { x: 0, z: 1, y: 0.8, yaw: 0, pitch: live_ ? 0.8 : 0.58, dist: live_ ? 25 : 66 }; this.sh = live_ ? 24 : 34; this.lim = { x: 50, z: 50, min: 9, max: live_ ? 62 : 104, pmin: 0.3, pmax: 1.2 }; if (live_ && S.P[S.me]) { const r = D().rent, h = this.spotOf('home') ?? (r?.p === id ? this.spotOf(r.k ? 'let' : 'tavern') : undefined), n = this.nodes.filter(q => { const d = Math.hypot(q.x - sq[0], q.z - sq[1]); return d > sq[2] - 3 && d < sq[2] + 5 && q.z > sq[1] - 1; }).sort((a, b) => b.z - a.z)[0] ?? this.nodes[0]; this.you = new Hero(root, this.nav, S.P[S.me], h?.dx ?? n.x, h?.dz ?? n.z); this.you.ry = 0.15; }
   }
+  onCrowd: () => void = () => {};
   spotOf(b: string) { return this.spots.find(s => s.id === b); }
   private nearest(x: number, z: number) { let b = 0, v = 1e9; this.nodes.forEach((n, i) => { const d = (n.x - x) ** 2 + (n.z - z) ** 2; if (d < v) { v = d; b = i; } }); return b; }
   private route(x: number, z: number, tx: number, tz: number): V2[] { const a = this.nearest(x, z), b = this.nearest(tx, tz), prev = new Map<number, number>([[a, -1]]), q = [a]; for (let i = 0; i < q.length && !prev.has(b); i++) for (const n of this.nodes[q[i]].to) if (!prev.has(n)) { prev.set(n, q[i]); q.push(n); } const o: V2[] = [[tx, tz]]; let c = prev.has(b) ? b : a; while (c >= 0) { const n = this.nodes[c], j = 0.8; o.push([n.x + (Math.random() - 0.5) * j, n.z + (Math.random() - 0.5) * j]); c = prev.get(c) ?? -1; } return o.reverse(); }
-  /** Streets empty after dark. */
-  crowd() { const t = S.D.hr; return Math.max(this.want.size, t >= 22 ? 5 : t >= 20 ? 11 : 24); }
+  /** The part of the day the street was last filled for. */
+  when = -1; get stale() { return this.when !== S.day * 5 + part(); }
   /** Bring the crowd up to date with who lives here now. */
-  people() {
+  people(soft = false) {
     const want = this.want;
-    for (const w of this.walkers) w.b.dispose(); this.walkers = []; const my = S.P[S.me], fam = live(my?.sp ?? -1), L = nearBy().sort((a, b) => sc(b) - sc(a)).slice(0, this.crowd()); function sc(p: Person) { return (p.id === fam?.id ? 90 : 0) + (p.h === S.D.h ? 60 : 0) + Math.abs(p.rel) + p.love + (topOff(p) ? OFFW(topOff(p)!.kind) + 20 : 0) + hash(p.id) * 30 + (want.has(p.id) ? 999 : 0); }
-    const mk = (p: Person): Walker => { const wk = (WORKAT[p.role] ?? []).map(b => this.spotOf(b)).filter(Boolean) as Spot[], s = p.id !== S.me && wk.length && hash(p.id, 5) > 0.62 ? wk[p.id % wk.length] : null, n = this.nodes[Math.floor(hash(p.id, SE()) * this.nodes.length)], kid = age(p) < 14; let x = s ? s.dx + Math.cos(s.r) * (hash(p.id, 6) < 0.5 ? -1 : 1) * (1.7 + hash(p.id, 9)) : n.x, z = s ? s.dz - Math.sin(s.r) * (hash(p.id, 6) < 0.5 ? -1 : 1) * (1.7 + hash(p.id, 9)) : n.z; if (Math.hypot(x, z) > 42) { x *= 0.4; z *= 0.4; } if (this.spots[0]) { const a = this.spots[0], e = this.nav.path(a.dx, a.dz, x, z).at(-1); if (e) [x, z] = e; } return { p, b: new Batch(this.root, geoOf(p), 1), x, z, ry: s ? s.r + (WORKACT[p.role] === 'talk' || !WORKACT[p.role] ? 0 : Math.PI * 0.8) : hash(p.id, 8) * 6, path: [], wait: s ? 1e9 : Math.random() * 6, act: 'idle', act2: s ? WORKACT[p.role] ?? 'idle' : 'idle', sc: sizeOf(p), hd: headOf(p), seed: hash(p.id, 11) * 20, home: 0, sp: kid ? 2.6 : 1.5 + hash(p.id, 12) * 0.5, tip: new THREE.Vector3(x, 2, z) }; };
-    for (const p of L) { const w = mk(p); if (w.wait > 1e8 && ['guard', 'smith', 'farmer', 'maker', 'groom', 'miner'].includes(p.role)) { w.b.dispose(); w.b = new Batch(this.root, geoOf(p, { armed: false }), 1); } this.walkers.push(w); } this.you?.dress();
+    this.when = S.day * 5 + part(); const old = soft ? this.walkers.filter(w => !w.exit) : []; for (const w of this.walkers) if (!old.includes(w)) w.b.dispose(); this.walkers = []; const my = S.P[S.me], fam = live(my?.sp ?? -1), L = nearBy().filter(p => whereIs(p) === 'street').sort((a, b) => sc(b) - sc(a)).slice(0, Math.max(this.want.size, 25)); function sc(p: Person) { return (p.id === fam?.id ? 90 : 0) + (p.h === S.D.h ? 60 : 0) + Math.abs(p.rel) + p.love + (topOff(p) ? OFFW(topOff(p)!.kind) + 20 : 0) + hash(p.id) * 30 + (want.has(p.id) ? 999 : 0) + (p.sp < 0 && my && my.sp < 0 && p.f !== my.f && age(p) > 17 && age(p) < 41 ? 25 : 0); }
+    for (const w of old) { const i = L.indexOf(w.p); if (i >= 0) { L.splice(i, 1); this.walkers.push(w); } else { const s = this.doorOf(w.p); if (!s) { w.b.dispose(); continue; } w.exit = [s.dx, s.dz]; w.pin = false; w.wait = 0; w.act2 = 'idle'; w.path = this.route(w.x, w.z, s.dx, s.dz); this.walkers.push(w); } }
+    for (const p of L) { const w = this.mk(p), s = soft ? this.doorOf(p, true) : undefined; if (s) { const to: V2 = [w.x, w.z]; w.x = s.dx; w.z = s.dz; w.path = this.route(w.x, w.z, ...to); w.wait = Math.min(w.wait, 6); w.act2 = 'idle'; } this.walkers.push(w); } this.you?.dress();
+  }
+  /** The door somebody goes in by, or came out of. */
+  private doorOf(p: Person, out = false) { const w = whereIs(p); return this.spotOf(out ? 'h:' + p.h : w) ?? (out ? undefined : this.spotOf('h:' + p.h)); }
+  /** Bring somebody who is about, but out of sight, to where you can see them. */
+  call(p: Person) { if (this.where(p)) return; const w = this.mk(p), y = this.you; if (y) { const [x, z] = this.nav.near(y.x + 6, y.z + 3, 6); w.x = x; w.z = z; } this.walkers.push(w); }
+  /** Those on their way in are in. */
+  hush() { this.walkers = this.walkers.filter(w => { if (w.exit) w.b.dispose(); return !w.exit; }); }
+  private mk(p: Person): Walker {
+    const wk = (WORKAT[p.role] ?? []).map(b => this.spotOf(b)).filter(Boolean) as Spot[], s = p.id !== S.me && wk.length && hash(p.id, 5) > 0.62 ? wk[p.id % wk.length] : null, n = this.nodes[Math.floor(hash(p.id, SE()) * this.nodes.length)], kid = age(p) < 14; let x = s ? s.dx + Math.cos(s.r) * (hash(p.id, 6) < 0.5 ? -1 : 1) * (1.7 + hash(p.id, 9)) : n.x, z = s ? s.dz - Math.sin(s.r) * (hash(p.id, 6) < 0.5 ? -1 : 1) * (1.7 + hash(p.id, 9)) : n.z; if (Math.hypot(x, z) > 42) { x *= 0.4; z *= 0.4; } if (this.spots[0]) { const a = this.spots[0], e = this.nav.path(a.dx, a.dz, x, z).at(-1); if (e) [x, z] = e; } const w: Walker = { p, b: new Batch(this.root, geoOf(p), 1), x, z, ry: s ? s.r + (WORKACT[p.role] === 'talk' || !WORKACT[p.role] ? 0 : Math.PI * 0.8) : hash(p.id, 8) * 6, path: [], wait: s ? 1e9 : Math.random() * 6, act: 'idle', act2: s ? WORKACT[p.role] ?? 'idle' : 'idle', sc: sizeOf(p), hd: headOf(p), seed: hash(p.id, 11) * 20, home: 0, exit: undefined, sp: kid ? 2.6 : 1.5 + hash(p.id, 12) * 0.5, tip: new THREE.Vector3(x, 2, z) }; if (w.wait > 1e8 && ['guard', 'smith', 'farmer', 'maker', 'groom', 'miner'].includes(p.role)) { w.b.dispose(); w.b = new Batch(this.root, geoOf(p, { armed: false }), 1); } return w;
   }
   /** Walk the player to a door, then face it. */
   goTo(b: string, then?: () => void) { const s = this.spotOf(b), m = this.you; if (!s || !m) return; m.go(s.dx, s.dz, () => { m.face(s.x, s.z); then?.(); }); }
@@ -123,6 +133,7 @@ export class Town implements View {
   /** Show the player working while the days go by. */
   doing(a: string | null, tool?: string) { const m = this.you; if (!m) return; m.stop(); m.hold(a ? tool : undefined); m.pose(a as Act | null); }
   update(t: number, dt: number) {
+    for (let i = this.walkers.length - 1; i >= 0; i--) { const w = this.walkers[i]; if (w.exit && !w.path.length && !w.talk) { if (Math.hypot(w.x - w.exit[0], w.z - w.exit[1]) < 1.6) { w.b.dispose(); this.walkers.splice(i, 1); this.onCrowd(); } else w.path = this.route(w.x, w.z, ...w.exit); } }
     for (const [o, s] of this.spin) o.rotation.z -= dt * s; for (const [o, s] of this.bob) { o.position.y = -0.55 + Math.sin(t * 0.8 + s) * 0.09; o.rotation.z = Math.sin(t * 0.6 + s) * 0.018; } const P = this.P; if (this.glint) { this.glint.rotation.y = t * 2; this.glint.position.y = 0.42 + Math.sin(t * 3) * 0.1; } if (this.you) this.you.update(t, dt, this.gy(this.you.x, this.you.z));
     for (const w of this.walkers) {
       let a: Act = w.act2; if (w.path.length) { const [tx, tz] = w.path[0], dx = tx - w.x, dz = tz - w.z, d = Math.hypot(dx, dz), v = w.sp * dt; if (d <= v) { w.path.shift(); } else { w.x += (dx / d) * v; w.z += (dz / d) * v; const g = Math.atan2(dx, dz); let q = g - w.ry; q = ((q + Math.PI * 3) % (Math.PI * 2)) - Math.PI; w.ry += q * Math.min(1, dt * 9); } a = w.sp > 2.4 ? 'run' : 'walk'; }

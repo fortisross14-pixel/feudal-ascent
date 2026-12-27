@@ -8,7 +8,7 @@ import { ground, type Anchor, type View } from './stage.ts';
 import { geoOf, headOf, sizeOf } from './looks.ts';
 import { mountParts } from './mount.ts';
 import { RM, PLOTS } from '../sim/defs.ts';
-import { D, S, SE, age, live, me, mine, people, type Home, type Person } from '../sim/game.ts';
+import { D, S, SE, age, live, me, mine, people, whereIs, type Home, type Person } from '../sim/game.ts';
 import { hash } from '../sim/rng.ts';
 import { Hero, blockOf } from './hero.ts';
 import { Nav } from './nav.ts';
@@ -61,7 +61,7 @@ export class HomeView implements View {
     this.nav.link(0, Z0 + 3, h.rooms.map(r => [this.cx(r.x, RM[r.t].w), this.cz(r.y) + 1.1] as [number, number])); this.tris = t.done(g); this.anchors = h.rooms.map((r, i) => ({ id: String(i), n: RM[r.t].n, ic: r.t, p: new THREE.Vector3(this.cx(r.x, RM[r.t].w), 0.1, this.cz(r.y) + 1.55) })); this.folk(); this.select(this.sel); this.showCells();
   }
   private folk() {
-    for (const w of this.who) w.b.dispose(); this.who = []; const h = this.h, res = S.D.home === h.id, L = people().filter(p => p.id === S.me ? false : res && p.at === h.p && (mine(p) || p.sp === S.me) && !p.off.length).slice(0, 10), rooms = h.rooms.map((r, i) => ({ r, i })).filter(q => PLACES_ACT[q.r.t]), mk = (p: Person, x: number, z: number, ry: number, a: Act, armed = false) => this.who.push({ p, b: new Batch(this.root, geoOf(p, { armed }), 1), x, z, ry, a, s: hash(p.id, 1) * 20 });
+    for (const w of this.who) w.b.dispose(); this.who = []; const h = this.h, res = S.D.home === h.id, L = people().filter(p => p.id === S.me ? false : res && p.at === h.p && (mine(p) || p.sp === S.me) && whereIs(p) === 'home').slice(0, 10), rooms = h.rooms.map((r, i) => ({ r, i })).filter(q => PLACES_ACT[q.r.t]), mk = (p: Person, x: number, z: number, ry: number, a: Act, armed = false) => this.who.push({ p, b: new Batch(this.root, geoOf(p, { armed }), 1), x, z, ry, a, s: hash(p.id, 1) * 20 });
     L.sort((a, b) => (a.id === S.me ? -1 : b.id === S.me ? 1 : 0)).forEach((p, i) => { const kid = age(p) < 12, nur = h.rooms.find(r => r.t === 'nursery'), q = rooms[(i + (SE() % 3)) % rooms.length]; if (!q) return; const r = kid && nur ? nur : q.r, A = PLACES_ACT[r.t], w = RM[r.t].w, dbl = this.who.filter(o => Math.hypot(o.x - (this.cx(r.x, w) + A[0]), o.z - (this.cz(r.y) + A[1])) < 0.9).length; mk(p, this.cx(r.x, w) + A[0] + dbl * 1.0, this.cz(r.y) + A[1] + (dbl ? 0.5 : 0), dbl ? 0.4 + i : A[2], kid ? (i % 2 ? 'dance' : 'idle') : dbl ? 'talk' : A[3]); });
     const jail = h.rooms.filter(r => r.t === 'jail'); D().caps.slice(0, 6).forEach((c, i) => { const p = live(c.id), r = jail[Math.floor(i / 3)]; if (p && r) mk(p, this.cx(r.x) - 1 + (i % 3), this.cz(r.y) + 0.3, 0.3 * i, 'shackled'); });
     const st = h.rooms.filter(r => r.t === 'stable'); if (st.length && D().eq.horse) { const g = mountParts(D().eq.horse!, S.H[D().h]); const b = new Batch(this.root, g, 1); b.begin(); b.put(this.cx(st[0].x) - 0.6, 0, this.cz(st[0].y) - 0.3, 0, 1, 1, pose()); b.end(); this.who.push({ p: me(), b, x: 0, z: 0, ry: 0, a: 'idle', s: -1 }); }

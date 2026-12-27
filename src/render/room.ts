@@ -8,7 +8,8 @@ import { ground, hitPillar, type View } from './stage.ts';
 import { headOf, lookOf, sizeOf } from './looks.ts';
 import { Hero, blockOf } from './hero.ts';
 import { Nav } from './nav.ts';
-import { S, SE, age, homeHere, me, mine, nearBy, topOff, type Person } from '../sim/game.ts';
+import type { Bld } from '../sim/defs.ts';
+import { S, age, inside, me, part, posts, topOff, type Person } from '../sim/game.ts';
 import { hash } from '../sim/rng.ts';
 type Pr = [string, number, number, number?, number?, number?]; // part, x, z, turn, height, size
 type At = [number, number, number]; type Seat = [number, number, number, Act];
@@ -45,7 +46,7 @@ export interface Fig { p: Person; b: Batch; x: number; z: number; ry: number; a:
 export class RoomView implements View {
   root = new THREE.Group(); cam; lim; sh; indoor = true; lift = -1.5; free?: boolean; id: string; you: Hero; nav: Nav; folk: Fig[] = []; plan: Plan; W: number; D: number; door: { x: number; z: number }; tris = 0; private P = pose(); private lamp: THREE.PointLight | null = null; private busy: Act | null = null;
   onPerson: (p: Person) => void = () => {}; onExit: () => void = () => {}; onWalk: () => void = () => {}; onSpot: (id: string) => void = () => {}; spots: Record<string, At> = {};
-  constructor(id: string, fair: Person[] = []) {
+  constructor(id: string) {
     this.id = id; const L = S.L[me().at], q = (this.plan = planOf(id)), Wd = (this.W = q.w * 4), De = (this.D = q.d * 4), lk = q.look, pal = kpal(L.k0, lk === 'stone' ? { wall: mixC(0xd8cfbe, S.L[L.id].k === 2 ? 0xf0e0c0 : 0xb9b4b0, 0.35), beam: 0x7a7068 } : lk === 'timber' ? { wall: 0xc79a66, beam: 0x5a3a26 } : lk === 'cave' ? { wall: 0x5a5048, stone: 0x6f665c, stoneD: 0x4a443e, stoneL: 0x857a6c } : { team: S.H[S.D.h].c1 }), t = new Tiles(60), nav = (this.nav = new Nav(-Wd / 2 - 1, -De / 2 - 1, Wd / 2 + 1, De / 2 + 1.5, 0.25));
     for (let i = 0; i < q.w; i++) for (let j = 0; j < q.d; j++) t.put(q.fl, pal, (i + 0.5 - q.w / 2) * 4, 0, (j + 0.5 - q.d / 2) * 4); const cave = lk === 'cave', yard = lk === 'yard';
     for (let i = 0; i < q.w; i++) { const x = (i + 0.5 - q.w / 2) * 4; if (cave) t.put('n_rock', pal, x, -0.3, -De / 2 - 0.6, i, [1.3, 1.9, 1]); else t.put(yard ? 'b_fence' : (i + q.w) % 2 ? 'hw_win' : 'hw_full', pal, x, 0, -De / 2); } for (let j = 0; j < q.d; j++) for (const s of [-1, 1]) { const z = (j + 0.5 - q.d / 2) * 4; if (cave) t.put('n_rock', pal, s * (Wd / 2 + 0.7), -0.3, z, j * 2 + s, [1.2, 1.6, 1.4]); else t.put(yard ? 'b_fence' : 'hw_full', pal, s * (Wd / 2), 0, z, W); }
@@ -53,11 +54,16 @@ export class RoomView implements View {
     for (const [n, x, z, ry = 0, y = 0, s = 1] of q.p) { t.put(n, pal, x, y, z, ry, s); const o = blockOf(n, x, z, ry, s); if (o && y < 1) nav.box(o, 0.22); } nav.shut((x, z) => Math.abs(x) > Wd / 2 - 0.3 || z < -De / 2 + 0.3 || (z > De / 2 - 0.3 && Math.abs(x) > 0.75) || z > De / 2 + 0.9); this.tris = t.done(this.root); this.door = { x: 0, z: De / 2 + 0.3 };
     if (q.warm) { this.lamp = new THREE.PointLight(0xff9a4a, 26, 13, 1.7); this.lamp.position.set(q.warm[0], 1.3, q.warm[1] + 0.7); this.root.add(this.lamp); }
     // who is in: whoever works here keeps the place; others drop by
-    const here = nearBy().filter(p => age(p) > 5), fam = id.startsWith('h:') ? here.filter(p => p.h === +id.slice(2)) : null, staff = fam ?? (q.roles.length ? here.filter(p => q.roles.includes(p.role) && !mine(p)).sort((a, b) => q.roles.indexOf(a.role) - q.roles.indexOf(b.role) || (topOff(b) ? 1 : 0) - (topOff(a) ? 1 : 0) || a.id - b.id) : []), lord = id === 'court' ? here.find(p => topOff(p) && ['king', 'duke', 'count', 'baron'].includes(topOff(p)!.kind)) : undefined, gone = homeHere() ? [] : []; void gone;
-    let host = lord ?? staff.find(p => age(p) > 15) ?? (q.roles.length ? here.filter(p => age(p) > 17 && !mine(p) && !topOff(p) && p.st < 2).sort((a, b) => hash(a.id, id.length) - hash(b.id, id.length))[0] : undefined); const [hx, hz, hr, reach] = q.host; if (id === 'room' || id === 'let') host = undefined as never; if (host) this.add(host, hx, hz, hr, q.ha ?? 'idle', reach, true, staff.includes(host) || lord === host ? undefined : q.roles[0]);
-    const rest = [...fair, ...staff, ...here.filter(p => !staff.includes(p) && hash(p.id, SE() + id.length * 7 + id.charCodeAt(0)) < (id === 'tavern' ? 0.45 : 0.22) && age(p) > 13 && !topOff(p))].filter((p, i, a) => p !== host && (id === 'court' || !!fam || !topOff(p)) && a.indexOf(p) === i && !(id === 'room' || id === 'let')); const easy = ['idle', 'talk', 'sit', 'kneel', 'pray'], pool = [...rest]; q.seats.forEach(([x, z, r, a]) => { const i = pool.findIndex(p => easy.includes(a) || (p.st < 1 && age(p) > 13)), p = i < 0 ? undefined : pool.splice(i, 1)[0]; if (p && (!fam || fam.includes(p))) this.add(p, x, z, r, age(p) < 14 && a === 'sit' ? 'idle' : a, 1.2); });
-    for (const k of ['work', 'learn', 'buy', 'rent'] as const) if (q[k]) this.spots[k] = q[k]!; this.you = new Hero(this.root, nav, me(), 0, De / 2 - 0.9); this.you.ry = N; this.you.dusty = false;
+    for (const k of ['work', 'learn', 'buy', 'rent'] as const) if (q[k]) this.spots[k] = q[k]!; this.fill(); this.you = new Hero(this.root, nav, me(), 0, De / 2 - 0.9); this.you.ry = N; this.you.dusty = false;
     this.cam = { x: 0, z: 0, y: 0.5, yaw: 0, pitch: 0.86, dist: Math.min(22, 12.5 + Math.max(Wd * 0.45, De * 0.7)) }; this.lim = { x: Math.max(0.01, Wd / 2 - 4.4), z: Math.max(0.01, De / 2 - 2.6), min: 6, max: 34, pmin: 0.5, pmax: 1.3 }; this.sh = Math.max(Wd, De) * 0.72 + 3;
+  }
+  when = -1; get stale() { return this.when !== S.day * 5 + part(); }
+  /** Whoever is here at this hour, and nobody who is anywhere else. */
+  fill() {
+    this.when = S.day * 5 + part(); for (const f of this.folk) f.b.dispose(); this.folk = []; const id = this.id, q = this.plan; if (id === 'room' || id === 'let') return; const all = inside(id), host = id.startsWith('h:') ? all.find(p => age(p) > 15) : all.find(p => p.id === posts().get(id as Bld)), [hx, hz, hr, reach] = q.host; if (host) this.add(host, hx, hz, hr, q.ha ?? 'idle', reach, true, !q.roles.length || q.roles.includes(host.role) || topOff(host) ? undefined : q.roles[0]);
+    const pool = all.filter(p => p !== host).sort((a, b) => (q.roles.includes(b.role) ? 1 : 0) - (q.roles.includes(a.role) ? 1 : 0) || Math.abs(b.rel) + b.love - Math.abs(a.rel) - a.love), easy = ['idle', 'talk', 'sit', 'kneel', 'pray']; for (const [x, z, r, a] of q.seats) { const i = pool.findIndex(p => (easy.includes(a) ? age(p) > 13 || a !== 'kneel' : p.st < 1 && age(p) > 13)), p = i < 0 ? undefined : pool.splice(i, 1)[0]; if (p) this.add(p, x, z, r, age(p) < 14 && a === 'sit' ? 'idle' : a, 1.2); }
+    // no chair left: stand somewhere out of the way
+    const taken = [...Object.values(this.spots), q.host].map(s => [s[0], s[1]]).concat(this.folk.map(f => [f.x, f.z]), [[0, this.D / 2]]); for (const p of pool.slice(0, 6)) for (let i = 0; i < 30; i++) { const x = (hash(p.id, 20 + i) - 0.5) * (this.W - 2), z = (hash(p.id, 60 + i) - 0.5) * (this.D - 2); if (!this.nav.free(x, z) || taken.some(t => Math.hypot(t[0] - x, t[1] - z) < 1.7)) continue; taken.push([x, z]); this.add(p, x, z, hash(p.id, 9) * 6, i % 2 ? 'talk' : 'idle', 1.2); break; }
   }
   private add(p: Person, x: number, z: number, ry: number, a: Act, reach: number, host = false, role?: string) { const l = lookOf(role ? { ...p, role } : p); const work: Partial<Record<Act, string>> = { hammer: 'w_hammer', chop: 'w_axe', dig: 'w_fork', write: 'w_quill', hold: 'w_spear', drill: 'w_sword', guard: 'w_sword' }; if (work[a]) l.weapon = work[a]; this.folk.push({ p, b: new Batch(this.root, figure(l), 1), x, z, ry, a, s: hash(p.id, 2) * 20, sc: sizeOf(p), hd: headOf(p), tip: new THREE.Vector3(x, 2.15 * sizeOf(p), z), talk: false, host, reach }); }
   get host() { return this.folk.find(f => f.host); }

@@ -36,7 +36,7 @@ export const missing = (j: Job): string => { if (open(j)) return ''; const l = a
 export const nextIn = (fam: Fam) => JOBS.filter(j => j.fam === fam && !open(j)).sort((a, b) => a.lv - b.lv)[0];
 export const myLevel = (fam: Fam) => JOBS.reduce((a, j) => (j.fam === fam && shifts(j.id) ? Math.max(a, j.lv) : a), 0);
 /** Give somebody the years they must already have put in, judging by their skill. */
-export function credit() { const c: Record<string, number> = {}, m = me(), r = S.D.routine?.id; for (const j of JOBS) if (j.lv < 4 && m.sk[SI[j.s]] >= LVSK[j.lv + 1]) c[j.id] = LVT[j.lv + 1]; if (r) c[r] = Math.max(1, c[r] ?? 0); S.D.jobs = c; }
+export function credit() { const c: Record<string, number> = {}, m = me(), r = S.D.routine?.t === 'job' ? S.D.routine.id : undefined; for (const j of JOBS) if (j.lv < 4 && m.sk[SI[j.s]] >= LVSK[j.lv + 1]) c[j.id] = LVT[j.lv + 1]; if (r) c[r] = Math.max(1, c[r] ?? 0); S.D.jobs = c; }
 /** Guilds take you in where their people work. */
 export function guildActs(b: Bld): Act[] {
   const o: Act[] = []; for (const f of Object.keys(GUILDB) as Fam[]) { if (!GUILDB[f]!.includes(b) || inGuild(f) || (f === 'trade' && b === 'market' && bldsOf(me().at).includes('guild'))) continue; const F = FAMS[f], K = keeperOf(b), n = served(f, 1), c = F.fee!;
