@@ -11,7 +11,7 @@ def curve(pts,rad,k=2):
         for j in range(k): t=j/k; o.append(.5*((2*b)+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t*t*t)); u=t*t*(3-2*t); r.append(rad[i]*(1-u)+rad[i+1]*u)
     return o+[P_[-1]],r+[rad[-1]]
 _tube=P.tube
-def tube(s,pts,rad,mat,seg=6,flat=1.0): return _tube(s,*curve(pts,rad),mat,seg,flat) if mat=='hair' else _tube(s,pts,rad,mat,seg,flat)
+def tube(s,pts,rad,mat,seg=6,flat=1.0): return _tube(s,*curve(pts,rad),mat,seg,flat) if mat=='hair' else _tube(s,*curve(pts,rad,5),'hair',seg,flat) if mat=='brow' else _tube(s,pts,rad,mat,seg,flat)
 P.tube=tube
 def skull(p,f):
     """One smooth surface from front, back and side widths by height."""
@@ -42,7 +42,7 @@ eyes('eyf_a',1.14,1,.007,0,True,occ=('head_f',)); eyes('eyf_b',1.1,.78,.008,.004
 # brows, from a pencil line to a hedge
 def brow(n,t,y0,y1,y2,x0=.03,flat=.6,z=0):
     b=P(n,occ=('head_m',),reach=.09,angle=75)
-    for s in (1,-1): b.tube([(s*x0,HY+y0,.1545+z),(s*.062,HY+y1,.153+z),(s*.101,HY+y2,.131+z)],[t*1.05,t*1.3,t*.4],'hair',6,flat)
+    for s in (1,-1): b.tube([(s*x0,HY+y0,.1545+z),(s*.062,HY+y1,.153+z),(s*.101,HY+y2,.131+z)],[t*1.0,t*1.25,t*.45],'brow',8,flat)
     return b
 brow('brow_a',.011,.07,.079,.068); brow('brow_b',.0068,.07,.085,.069); brow('brow_c',.0155,.066,.076,.064,.024,.75,.002); brow('brow_d',.0125,.06,.078,.079,.027); brow('brow_e',.0095,.082,.08,.062); brow('brow_f',.005,.073,.094,.076)
 b=brow('brow_g',.0165,.064,.073,.06,.012,.8,.003)

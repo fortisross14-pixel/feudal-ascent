@@ -17,6 +17,8 @@ export const OUT: Record<string, [string, string]> = {
 };
 /** Hats that hide the hair, and what still shows under them. */
 const UNDER: Record<string, 'none' | 'trim' | 'all'> = { h_hood: 'none', h_great: 'none', h_basc: 'none', h_coifmail: 'none', h_wimple: 'none', h_coif: 'none', h_nasal: 'trim', h_kettle: 'trim', h_mitre: 'trim', h_cap: 'trim', h_chap: 'trim', h_straw: 'trim', h_hennin: 'trim', h_veil: 'trim', h_circlet: 'all', h_coronet: 'all', h_crown: 'trim' };
+/** Styles sculpted on a woman's head; the rest were made on a man's. */
+const HERS = new Set(['loose', 'sleek', 'plait', 'twin', 'bun', 'crown', 'coils', 'bob', 'ftail', 'underf'].map(n => 'hair_' + n));
 const cache = new Map<string, THREE.BufferGeometry>();
 export function figure(l: Look): THREE.BufferGeometry {
   const key = JSON.stringify(l); let g = cache.get(key); if (g) return g;
@@ -27,29 +29,32 @@ export const GENES = ['jaw', 'chin', 'cheek', 'len', 'eye', 'gap', 'tilt', 'brow
 const SEAT = [{ y: CHIN, z: -0.012, r: 0.058, c: 1.295 }, ...BODY.map(b => ({ y: b.y[5], z: b.nz, r: b.nr, c: b.y[4] }))];
 // the rig learns each body's joints once
 BODY.forEach((b, i) => { const o = (i + 1) * 6, J = b.J, thigh = b.J.hip[1] - b.J.kn[1], set = (k: number, a: number[]) => JOINTS[o + k].set(a[0], a[1], a[2]); set(0, J.sh); set(1, J.el); set(2, J.hip); set(3, J.kn); set(4, [0, Math.min(b.y[4], b.y[5]) - 0.02, b.nz]); set(5, [(i === 2 ? 0.09 : i === 6 ? 0.075 : i === 7 ? 0.035 : i === 0 || i === 4 ? -0.02 : 0.02), b.J.hip[1] / 0.8, thigh]); });
-const EYE = [{ i: 1, lid: 0.1 }, { i: 1, lid: 0.3 }, { i: 1.16, lid: 0 }, { i: 0.95, lid: 0.42 }, { i: 1.06, lid: 0.18 }];
+const EYE = [{ i: 1, lid: 0 }, { i: 0.96, lid: 0.4 }, { i: 1.18, lid: 0 }, { i: 0.9, lid: 0.7 }, { i: 1.08, lid: 0.2 }];
 /** Eyes that can be any colour, set into the sculpted lids. */
 function eyes(b: Build, l: Look, hn: string, pal: Float32Array, P: Paint) {
-  const h = head(hn), [R, cx, cy, cz] = h.ball, [ex, ey, ew, eh] = h.eye, E = EYE[(l.eyes ?? 0) % 5], ir = Math.asin(Math.min(0.9, (Math.min(ew * 0.6, eh * 1.2) * E.i) / R)), SEG = 14, C = new THREE.Color(), lin = (c: number, k = 1): number[] => { C.set(c); return [C.r * k, C.g * k, C.b * k]; }, white = lin(0xf6f1e8), iris = lin(P.iris!), rim = lin(P.iris!, 0.45), dark = lin(0x17131a), lidC = lin(l.skin, 0.8), lash = l.f ? lin(0x1d1518) : lin(P.hair!, 0.55);
+  const h = head(hn), [R, , , cz] = h.ball, [ex, ey, ew, eh] = h.eye, E = EYE[(l.eyes ?? 0) % 5], ir = Math.asin(Math.min(0.9, (Math.min(ew * 0.6, eh * 1.2) * E.i) / R)), SEG = 18, C = new THREE.Color(), lin = (c: number, k = 1): number[] => { C.set(c); return [C.r * k, C.g * k, C.b * k]; }, white = lin(0xf6f1e8), iris = lin(P.iris!), rim = lin(P.iris!, 0.45), dark = lin(0x17131a), lash = lin(0x1f1512);
   const add = (p: number[], n: number[], c: number[]) => b.vert(p, n, c);
   for (const s of [1, -1]) {
-    // ring by ring from the pupil out, and never wider than the opening between the lids; the last ring turns back behind them
-    const rows: [number, number[]][] = [[0, dark], [ir * 0.5, dark], [ir * 0.52, iris], [ir * 0.86, iris], [ir * 0.98, rim], [ir * 1.02, white], [2, white], [3, white]]; let prev: number[] = [];
-    rows.forEach(([a, c], k) => { const row: number[] = []; for (let j = 0; j < SEG; j++) { const t = (j / SEG) * TAU, ct = Math.cos(t), sn = Math.sin(t), lim = 1 / Math.hypot(ct / (ew * 1.05), sn / (eh * 1.12)), r = a >= 2 ? lim : Math.min(R * Math.sin(a), lim), x = r * ct, y = r * sn, z = Math.sqrt(Math.max(0, R * R - r * r)), up = 1 - 0.45 * Math.max(0, Math.min(1, y / eh)) ** 2; row.push(add([s * (ex + 0.0005) + x * (a >= 3 ? 1.03 : 1), ey + y * (a >= 3 ? 1.05 : 1), cz + z + 0.0008 - (a >= 3 ? 0.02 : 0)], [x / R, y / R, z / R], [c[0] * up, c[1] * up, c[2] * up])); } if (k) for (let j = 0; j < SEG; j++) { const q = (j + 1) % SEG; b.idx.push(prev[j], row[j], row[q], prev[j], row[q], prev[q]); } prev = row; });
+    // painted on, ring by ring: pupil, iris, white, and a dark line where the upper lid begins; the last ring turns back behind the lids
+    const lid = (y: number) => Math.max(0, Math.min(1, (y / eh - 0.05) * 5)), edge = l.f ? 0.8 : 0.88, rows: [number, number[]][] = [[0, dark], [ir * 0.5, dark], [ir * 0.52, iris], [ir * 0.86, iris], [ir * 0.98, rim], [ir * 1.02, white], [2, white], [2.1, lash], [2.2, lash], [3, lash]]; let prev: number[] = [];
+    rows.forEach(([a, c], k) => { const row: number[] = []; for (let j = 0; j < SEG; j++) { const t = (j / SEG) * TAU, ct = Math.cos(t), sn = Math.sin(t), lim = 1 / Math.hypot(ct / (ew * 1.06), sn / (eh * (sn > 0 ? 1.12 - E.lid * 0.7 : 1.1))), m = lim * edge, r = a >= 2.2 ? lim : a === 2.1 ? m + lim * 0.02 : Math.min(a === 2 ? m : R * Math.sin(a), m), x = r * ct, y = r * sn, z = Math.sqrt(Math.max(0, R * R - r * r)), up = a < 2.1 ? 1 - 0.3 * Math.max(0, Math.min(1, y / eh)) ** 2 : 1, q = a >= 2.1 ? lid(y) : 1; row.push(add([s * (ex + 0.0005) + x * (a >= 3 ? 1.04 : 1), ey + y * (a >= 3 ? 1.06 : 1), cz + z + 0.0008 - (a >= 3 ? 0.02 : 0)], [x / R, y / R, z / R], [0, 1, 2].map(i => (c[i] * q + white[i] * (1 - q)) * up))); } if (k) for (let j = 0; j < SEG; j++) { const q = (j + 1) % SEG; b.idx.push(prev[j], row[j], row[q], prev[j], row[q], prev[q]); } prev = row; });
     { const a = ir * 0.62, x0 = Math.sin(a) * 0.62, y0 = Math.sin(a) * 0.7, r = ir * 0.2, z0 = Math.sqrt(1 - x0 * x0 - y0 * y0), o = add([s * (ex + 0.0005) + x0 * R, ey + y0 * R, cz + z0 * R + 0.0022], [0, 0, 1], [1.5, 1.5, 1.5]); let q = -1, f0 = -1; for (let j = 0; j <= 6; j++) { const t = (j / 6) * TAU, i = j === 6 ? f0 : add([s * (ex + 0.0005) + (x0 + Math.cos(t) * r) * R, ey + (y0 + Math.sin(t) * r) * R, cz + z0 * R + 0.0022], [0, 0, 1], [1.5, 1.5, 1.5]); if (j) b.idx.push(o, q, i); else f0 = i; q = i; } }
-    // the upper lid, let down as far as this person lets it, with its lashes along the edge
-    const N = 9, H = eh * (1 - 1.7 * E.lid), zAt = (x: number, y: number, o: number) => { const d = R * R - (x - cx) ** 2 - (y - cy) ** 2; return Math.max(cz + Math.sqrt(Math.max(0, d)), front(h, x, y) - 0.004) + o; }; let p: number[] = [];
-    for (let i = 0; i < N; i++) {
-      const u = i / (N - 1), t = Math.PI * (0.03 + 0.94 * u), x = ex + Math.cos(t) * ew * 1.04, arc = Math.sin(t), y = ey + H * arc - eh * 0.06, top = ey + eh * (0.35 + 0.95 * arc), th = (l.f ? 0.0034 : 0.0018) * (0.45 + 0.55 * arc) * (l.f ? 1 + 0.5 * Math.max(0, Math.cos(t)) : 1), fl = l.f && i < 2 ? (2 - i) * 0.0022 : 0;
-      const row = [add([s * (x + fl * 1.4), y + fl, zAt(x, y, 0.0035)], [0, 0.2, 1], lash), add([s * (x + fl * 1.4), y + th + fl, zAt(x, y + th, 0.0042)], [0, 0.5, 0.9], lash), add([s * x, y + th * 0.9, zAt(x, y + th, 0.003)], [0, 0.45, 0.9], lidC), add([s * x, Math.max(y + th, top), zAt(x, top, 0.0008)], [0, 0.6, 0.8], lidC)];
-      if (i) for (const k of [0, 2]) { const [q, r] = s > 0 ? [row, p] : [p, row]; b.idx.push(q[k], r[k], r[k + 1], q[k], r[k + 1], q[k + 1]); } p = row;
-    }
   }
 }
 const TAU = Math.PI * 2;
+/** Very fair skin keeps some warmth, so that sunlight does not bleach it. */
+const flesh = (c: number) => { const C = new THREE.Color(c), q = { h: 0, s: 0, l: 0 }; C.getHSL(q); if (q.l > 0.58) C.setHSL(q.h * 0.92, q.s, 0.58 + (q.l - 0.58) * 0.52); return C.getHex(); };
+/** Paint on the skin: a red nose, warm cheeks and ears, and lips. */
+function blush(b: Build, v0: number, h: ReturnType<typeof head>, dy: number, dz: number, f: boolean, rosy: number, lip: number) {
+  const L = new THREE.Color(lip), g = (d: number) => Math.exp(-d * d); for (let i = v0; i < b.pos.length; i += 3) {
+    const x = Math.abs(b.pos[i]), y = b.pos[i + 1] - dy, z = b.pos[i + 2] - dz, fr = z > 0.02 ? 1 : 0, no = g(x / 0.026) * g((y - h.nose - 0.016) / 0.026) * fr * (z > h.lids[1] ? 1 : 0.2), ck = g((x - h.eye[0] * 1.2) / 0.03) * g((y - h.nose - 0.004) / 0.026) * fr, er = (x > 0.115 ? 1 : 0) * (y > h.nose - 0.06 && y < h.brow + 0.02 && Math.abs(z) < 0.075 ? 1 : 0), k = Math.min(0.8, no * (0.5 + 0.22 * rosy) + ck * (f ? 0.42 : 0.26) + er * 0.3);
+    b.col[i] *= 1 + 0.05 * k; b.col[i + 1] *= 1 - 0.42 * k; b.col[i + 2] *= 1 - 0.46 * k;
+    const u = x / h.mw, w = Math.abs(y - h.mouth + 0.001) / ((f ? 0.0135 : 0.0095) * Math.sqrt(Math.max(0.02, 1.05 - u * u))), m = fr * (z > 0.05 ? 1 : 0) * Math.max(0, Math.min(1, (1.25 - w) * 2.5)) * Math.max(0, Math.min(1, (1.02 - u) * 6)) * (f ? 0.9 : 0.6); if (m > 0) { b.col[i] += (L.r - b.col[i]) * m; b.col[i + 1] += (L.g - b.col[i + 1]) * m; b.col[i + 2] += (L.b - b.col[i + 2]) * m; }
+  }
+}
 export function buildFigure(l: Look): Build {
-  const b = new Build(), s = l.f ? '_f' : '_m', G = GENES.map((_, i) => ((l.g?.[i] ?? 50) - 49.5) / 49.5), dark = new THREE.Color(l.skin).multiplyScalar(0.8).lerp(new THREE.Color(0xa8483c), l.f ? 0.42 : 0.16).getHex();
-  const p: Paint = { skin: l.skin, hair: l.hairC, iris: l.iris, lip: l.lip ?? dark, cloth: l.c1, cloth2: l.c2, trim: l.trim, team: l.team, team2: l.team2, metal: l.metal ?? 0x9fa9b4 }, pal = palette(p), hp = l.hatC !== undefined ? palette({ ...p, cloth: l.hatC }) : pal;
+  const b = new Build(), s = l.f ? '_f' : '_m', G = GENES.map((_, i) => ((l.g?.[i] ?? 50) - 49.5) / 49.5), dark = new THREE.Color(flesh(l.skin)).multiplyScalar(0.82).lerp(new THREE.Color(0xa8403a), l.f ? 0.4 : 0.2).getHex();
+  const p: Paint = { skin: flesh(l.skin), hair: l.hairC, iris: l.iris, lip: l.lip ?? dark, cloth: l.c1, cloth2: l.c2, trim: l.trim, team: l.team, team2: l.team2, metal: l.metal ?? 0x9fa9b4 }, pal = palette(p), hp = l.hatC !== undefined ? palette({ ...p, cloth: l.hatC }) : pal;
   const [sl, lg] = OUT[l.outfit] ?? OUT.tunic, own = hasPart(l.outfit + s), out = own ? l.outfit + s : l.outfit + (l.f ? '_m' : '_f'), F = l.body ? body(l.body) : null, Z = l.body * 32, seat = SEAT[l.body];
   b.bone = Z; if (F) { b.warp = trunk(F, own ? l.f : !l.f, G[13] * 0.009); b.add(out, pal); if (l.cloak) { b.warp = trunk(F, l.f, 0.012); b.add(l.cloak, pal); } if (l.quiver) b.add('quiver', pal); b.warp = null; }
   else { b.push(0, 0, 0, 0, [1.02, 1, 1.02]); b.add(out, pal); if (l.cloak) b.add(l.cloak, pal); b.pop(); }
@@ -58,13 +63,13 @@ export function buildFigure(l: Look): Build {
   b.warp = v => { // each head once more its own: nose, ears, chin
     const n = Math.exp(-((v.x / 0.03) ** 2) - ((v.y - h.nose - 0.02) / 0.035) ** 2) * (v.z > h.lids[1] - 0.02 ? 1 : 0), e = Math.max(0, Math.min(1, (Math.abs(v.x) - 0.118) / 0.02)) * (v.y > h.nose - 0.08 && v.y < h.brow + 0.03 && Math.abs(v.z) < 0.085 ? 1 : 0); v.z += n * Math.max(0, v.z - h.lids[1]) * G[9] * 0.22; v.x *= 1 + n * G[8] * 0.2; v.x += Math.sign(v.x) * e * (Math.abs(v.x) - 0.118) * G[12] * 0.4; const c = Math.exp(-(((v.y - CHIN) / 0.03) ** 2)) * (v.z > 0.05 ? 1 : 0); v.z += c * G[1] * 0.008;
   };
-  b.add('hd_' + l.head, pal); b.warp = null; eyes(b, l, l.head, pal, p);
+  const v0 = b.pos.length; b.add('hd_' + l.head, pal); b.warp = null; blush(b, v0, h, dy, dz, l.f, G[5], p.lip!); eyes(b, l, l.head, pal, p);
   { const y1 = Math.min(CHIN - 0.03, seat.c - dy - 0.015); b.warp = v => { const zc = h.nz, x = v.x, z = v.z - zc, r = Math.hypot(x, z) || 1, k = Math.max(0, Math.min(1, (CHIN + 0.015 - v.y) / (CHIN + 0.015 - y1))), q = 1 + ((seat.r * 0.96) / h.nr - 1) * k * k * (3 - 2 * k); v.x = (x / r) * r * q; v.z = zc + (z / r) * r * q; }; b.add('nk_' + l.head, pal); }
   const lift = G[7] * 0.004; b.warp = paint(h, l.f, G[6] * 0.12 + G[7] * 0.1, lift); b.add(l.brow ?? (l.f ? 'brow_b' : 'brow_a'), pal); if (l.scar) b.add('scar', pal); for (const m of l.marks ?? []) b.add(m, pal);
-  b.warp = wear(h, l.f, F ? { b: F, dy, dz, f: l.f } : undefined); if (l.beard) b.add(l.beard, pal);
+  const on = F ? { b: F, dy, dz, f: l.f } : undefined, hairOn = (n: string) => { b.warp = wear(h, HERS.has(n) ? 'w6' : 'm7', on, true); b.add(n, pal); }; if (l.beard) hairOn(l.beard); 
   const u = l.hat ? UNDER[l.hat] ?? 'trim' : 'all';
-  if (u === 'all') { if (l.hair !== 'hair_none') b.add(l.hair, pal); } else if (u === 'trim') b.add((l.f && !['hair_bob', 'hair_bun', 'hair_ftail', 'hair_curly'].includes(l.hair)) || l.hair === 'hair_long' ? 'hair_underf' : 'hair_under', pal);
-  if (l.hat) b.add(l.hat, hp); b.warp = null; b.pop();
+  if (u === 'all') { if (l.hair !== 'hair_none') hairOn(l.hair); } else if (u === 'trim') hairOn((l.f && !['hair_bob', 'hair_bun', 'hair_ftail', 'hair_curly'].includes(l.hair)) || l.hair === 'hair_long' ? 'hair_underf' : 'hair_under');
+  if (l.hat) { b.warp = wear(h, l.f ? 'sf' : 'sm', on); b.add(l.hat, hp); } b.warp = null; b.pop();
   const bare = sl === 'roll', glove = sl === 'plate' ? 'iron' : sl === 'mail' ? 'leather' : 'skin', hand = glove === 'skin' ? pal : palette({ ...p, skin: glove === 'iron' ? 0x6a7078 : 0x7b4d2d }), th = lg === 'plate' ? 'lu_plate' : 'lu_hose';
   for (const L of [false, true]) {
     const k = (n: string, w: Parameters<typeof limb>[1] | null, extra = 0, skip = -1, q = pal) => { b.warp = F && w ? limb(F, w, extra) : null; b.add(n, q, L, 0, F ? skip : -1); b.warp = null; };

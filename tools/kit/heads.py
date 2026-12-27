@@ -80,7 +80,7 @@ def finish(h,tris=2250):
     wt=np.ones(len(v))*.8; face=(v[:,2]>.02)&(v[:,1]>1.33); wt[face]=.45; W=np.percentile(np.abs(v[(v[:,1]>L['brow'])][:,0]),98); wt[(np.abs(v[:,0])>W*1.02)&(v[:,1]>L['nose']-.07)&(v[:,1]<ey+.07)&(np.abs(v[:,2])<.09)]=.22; wt[(np.hypot((np.abs(v[:,0])-ex)/ew,(v[:,1]-ey)/eh/1.6)<1.7)&face]=.04; wt[(np.abs(v[:,0])<L['mw']*1.1)&(np.abs(v[:,1]-L['mouth'])<.03)&face]=.05; wt[(np.abs(v[:,0])<.045)&(v[:,1]<ey)&(v[:,1]>L['nose']-.02)&face]=.18
     ay,bk=h['slope']; wt[np.abs((v[:,1]-ay)+.42*(v[:,2]-bk))<.004]=.25
     lv,lf=thin(v,f,wt,tris); z0=bk+.075; nn=soft(lv,v,f,.02); ao=shade(lv,nn,v,f,.1); mat=np.zeros(len(lv),int); edge=np.clip(1-((lv[:,1]-ay)+.42*(lv[:,2]-bk))/.016,0,1); lv[:,0]*=1-.1*edge; lv[:,2]=z0+(lv[:,2]-z0)*(1-.1*edge)
-    lip=(np.abs(lv[:,0])<L['mw']*.97)&(lv[:,2]>.05)&(np.abs(lv[:,1]-L['mouth']+.001)<(.0125 if n[0]=='w' else .0085)*(1.05-(np.abs(lv[:,0])/L['mw'])**2*.7)); mat[lip]=5
+    lip=(np.abs(lv[:,0])<L['mw']*.97)&(lv[:,2]>.05)&(np.abs(lv[:,1]-L['mouth']+.001)<(.0125 if n[0]=='w' else .0085)*(1.05-(np.abs(lv[:,0])/L['mw'])**2*.7))
     # the neck: a clean tube that starts on the sculpted throat and runs down to a round base
     ay,bk=h['slope']; t=tree(v,f); n24=26; zc=bk+.075; fr=[t.ray_cast(Vector((0,ay-.42*(z-bk)+.004,.4)),Vector((0,0,-1))) for z in (.02,.04,.06)]; fr=[q[0].z for q in fr if q[0] and q[0].z<bk+.22]
     if fr: zc=(bk+min(fr))/2

@@ -3,7 +3,9 @@ import json, base64, glob, os, re, zlib
 here=os.path.dirname(os.path.abspath(__file__)); src=open(here+'/lib.py').read(); mats=eval(re.search(r"MATS = (\[.*?\])",src).group(1)); buf=bytearray(); ix={}
 for f in sorted(glob.glob(here+'/out/*.json')):
     off=len(buf); j=json.load(open(f)); buf+=open(f[:-4]+'bin','rb').read()
-    for k,v in j.items(): ix[k]=[v[0]+off]+v[1:]
+    old=('head_','eye_','eyf_','nose_','mouth_','hair_','beard_') if f.endswith('people.json') else () # the first, plain people: replaced by heads.py and hair.py
+    for k,v in j.items():
+        if not k.startswith(old or '-'): ix[k]=[v[0]+off]+v[1:]
 def split(buf,ix):
     # same bytes, regrouped column by column: packs to about half the size
     out=bytearray()

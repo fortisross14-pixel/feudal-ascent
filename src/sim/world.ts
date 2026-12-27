@@ -2,7 +2,7 @@
 import { FAMILY, given } from './names.ts';
 import { DAYS, GOODS, GT, JOBS, KINGDOMS, LANES, OFF, PLACES, ROADS, SI, SKILLS, type PType, type Skill, type Slot, type Track } from './defs.ts';
 import { bell, best, chance, clamp, hash, pick, rf, ri, rnd, seed, seedNow } from './rng.ts';
-export interface Face { skin: number; hair: number; hc: number; beard: number; iris: number; nose: number; w: number; /** Shape of the face, 0 to 99 each, in the order figure.ts lists them. */ g?: number[]; /** Which eyes, brows, mouth and marks. */ e?: number; br?: number; m?: number; x?: number }
+export interface Face { skin: number; hair: number; hc: number; beard: number; iris: number; nose: number; w: number; /** Shape of the face, 0 to 99 each, in the order figure.ts lists them. */ g?: number[]; /** Which eyes, brows, mouth and marks. */ e?: number; br?: number; m?: number; x?: number; /** Which of the nine heads, 0 to 8, and which of the four bodies, 0 to 3. */ hd?: number; bd?: number }
 export interface Person {
   id: number; n: string; h: number; f: boolean; b: number; d?: number; at: number; k: number; sk: number[]; tal: number[]; str: number; cha: number; hp: number; pre: number; mo: number; fa: number; sp: number; kids: number[];
   role: string; tr?: Track; off: number[]; rel: number; /** How far they trust you with money and promises, −100 to 100. */ tru?: number; love: number; tmp: number; st: 0 | 1 | 2; look: Face; preg?: number; pf?: number; trk?: Partial<Record<Track, [number, number]>>; edu?: Track | 'home'; met?: 1; hired?: 1; sir?: 1;

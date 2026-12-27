@@ -49,10 +49,10 @@ const marks = (h: HeadFit) => [CHIN, h.mouth, h.nose, h.eye[1], h.brow, h.crown]
 export const skull = (h: HeadFit, y: number, th: number) => ring(h.R, Z.HR, Z.HA, (y - CHIN) / (h.crown - CHIN), th);
 export function front(h: HeadFit, x: number, y: number): number { const t = tab(), u = cl(Math.abs(x) / 0.15, 0, 1) * (Z.DX - 1), w = cl((y - CHIN + 0.01) / (h.crown - 0.02 - CHIN + 0.01), 0, 1) * (Z.DY - 1), i = Math.min(Z.DX - 2, Math.floor(u)), j = Math.min(Z.DY - 2, Math.floor(w)), f = u - i, g = w - j, q = (a: number, b: number) => t[h.D + b * Z.DX + a]; return ((q(i, j) * (1 - f) + q(i + 1, j) * f) * (1 - g) + (q(i, j + 1) * (1 - f) + q(i + 1, j + 1) * f) * g) / 40000 - 0.5; }
 /** Hair, beards and hats: follow the skull, and lie on the shoulders instead of in them. */
-export function wear(h: HeadFit, f: boolean, on?: { b: BodyFit; dy: number; dz: number; f: boolean }): Warp {
-  const s = HEAD[f ? 'sf' : 'sm'], a = marks(s), b = marks(h);
+export function wear(h: HeadFit, made: string, on?: { b: BodyFit; dy: number; dz: number; f: boolean }, tight = false): Warp {
+  const s = HEAD[made], a = marks(s), b = marks(h);
   return v => {
-    const y0 = v.y, dz = v.z - ZC, r = Math.hypot(v.x, dz), th = Math.atan2(dz, v.x), y = y0 < CHIN ? y0 : slide(y0, a, b), k = st(CHIN - 0.3, CHIN, y0), ys = Math.min(Math.max(CHIN, y0), s.crown - 0.065), yn = Math.min(Math.max(CHIN, y), h.crown - 0.065), rs = skull(s, ys, th); let R = r + (skull(h, yn, th) - rs) * k * Math.min(1, r / (rs * 0.8)); if (R < 0) R = r * 0.5; if (r > rs * 0.94 && y0 > CHIN) R = Math.max(R, skull(h, Math.min(y, h.crown - 0.02), th) + 0.007);
+    const y0 = v.y, dz = v.z - ZC, r = Math.hypot(v.x, dz), th = Math.atan2(dz, v.x), y = y0 < CHIN ? y0 : slide(y0, a, b), k = st(CHIN - 0.3, CHIN, y0), ys = Math.min(Math.max(CHIN, y0), s.crown - 0.065), yn = Math.min(Math.max(CHIN, y), h.crown - 0.065), rs = skull(s, ys, th); let R = r + (skull(h, yn, th) - rs) * k * Math.min(1, r / (rs * 0.8)); if (R < 0) R = r * 0.5; if (!tight && r > rs * 0.94 && y0 > CHIN) R = Math.max(R, skull(h, Math.min(y, h.crown - 0.02), th) + 0.007);
     v.set(Math.cos(th) * R, y, ZC + Math.sin(th) * R);
     if (on && y < CHIN + 0.02) { const yb = y + on.dy, m = middle(on.b, yb), zz = v.z + on.dz - m, q = Math.hypot(v.x, zz), t = Math.atan2(zz, v.x), need = (girth(on.b, Math.min(yb, on.b.y[4]), t) + 0.03) * st(CHIN + 0.02, CHIN - 0.08, y); if (q < need) { v.x = Math.cos(t) * need; v.z = m + Math.sin(t) * need - on.dz; } }
   };
