@@ -34,16 +34,19 @@ export const sizesOf = (p: number) => { const s = SIZES[PLACES[p].t]; return PLA
 export const lots = () => (S.D.lots ??= []);
 export const lotOf = (n: number, p = me().at) => lots().find(l => l.p === p && l.n === n);
 export const lotsIn = (p: number) => lots().filter(l => l.p === p);
-/** What a lot costs. Each one you hold makes the next a little dearer. */
-const DEAR: Partial<Record<PType, number>> = { city: 2.2, port: 1.5, town: 1.25, castle: 1.2 }, ground = (p: number, n: number) => (sizesOf(p)[n] === 3 ? 95 : 60);
-export const lotPrice = (n: number, pl: Place = here()) => Math.round((ground(pl.id, n) * (0.55 + pl.w / 110) * (DEAR[pl.t] ?? 0.8) * (1 + 0.12 * lots().length)) / 5) * 5;
-export const lotSale = (l: Lot) => Math.round(ground(l.p, l.n) * 0.8 * (S.L[l.p].t === 'city' ? 2 : 1));
+/** What a small lot costs, by the kind of place: about three years of a newcomer's savings there, once bed and board are paid. Bigger lots cost more, and each one you hold makes the next a little dearer. */
+const GROUND: Record<PType, number> = { village: 1500, mine: 1500, port: 1500, town: 1650, castle: 2100, city: 2200, fortress: 2600, abbey: 3200 }, BIGGER = 1.5;
+export const lotPrice = (n: number, pl: Place = here()) => Math.round((GROUND[pl.t] * (0.85 + pl.w / 400) * (sizesOf(pl.id)[n] === 3 ? BIGGER : 1) * (1 + 0.12 * lots().length)) / 10) * 10;
+/** The cheapest free lot here. */
+export const lotFrom = (pl: Place = here()) => Math.min(...sizesOf(pl.id).map((_, n) => (lotOf(n, pl.id) ? 1e9 : lotPrice(n, pl))));
+/** Four fifths of what you paid. Land held since before prices rose is worth what it was then. */
+export const lotSale = (l: Lot) => Math.round((l.c ?? (sizesOf(l.p)[l.n] === 3 ? 95 : 60) * (S.L[l.p].t === 'city' ? 2 : 1)) * 0.8);
 export const yards = (l: Lot) => l.a.map((a, i) => ({ a, i })).filter(x => x.a && x.a.k !== 'house') as { a: Area; i: number }[];
 export const allYards = () => lots().flatMap(l => yards(l).map(y => ({ l, ...y })));
 export const houseOn = (l: Lot) => S.D.homes.find(h => h.p === l.p && h.lot === l.n);
 /** First of `k` free areas side by side, near `i` if it can be. A house being moved or grown may stand on its own ground. */
 export function room(l: Lot, k: number, i = 0, self = -1): number { const ok = (s: number) => { for (let q = s; q < s + k; q++) if (q >= l.a.length || (l.a[q] && !(l.a[q]!.k === 'house' && l.a[q]!.lv === self))) return false; return true; }; const L = l.a.map((_, s) => s).filter(ok).sort((a, b) => Math.abs(a - i) - Math.abs(b - i)); return L.length ? L[0] : -1; }
-export function buyLot(n: number): R { const pl = here(), c = lotPrice(n); if (lotOf(n)) return { t: 'Yours already', bad: 1 }; if (!can(c)) return { t: `Needs ${c} crowns`, bad: 1 }; pay(c); lots().push({ p: pl.id, n, a: Array.from({ length: sizesOf(pl.id)[n] }, () => null) }); bump('lots'); fame(c / 90); say(`You buy land at ${pl.n}.`, 'home', { me: 1 }); return { t: 'The land is yours', i: 'key', go: 'raise' }; }
+export function buyLot(n: number): R { const pl = here(), c = lotPrice(n); if (lotOf(n)) return { t: 'Yours already', bad: 1 }; if (!can(c)) return { t: `Needs ${c} crowns`, bad: 1 }; pay(c); lots().push({ p: pl.id, n, a: Array.from({ length: sizesOf(pl.id)[n] }, () => null), c }); bump('lots'); fame(4); say(`You buy land at ${pl.n}.`, 'home', { me: 1 }); return { t: 'The land is yours', i: 'key', go: 'raise' }; }
 export function sellLot(l: Lot): R { if (l.a.some(Boolean)) return { t: 'Clear the land first', bad: 1 }; const v = lotSale(l); earn(v); S.D.lots = lots().filter(x => x !== l); return { t: `Sold for ${v} crowns`, i: 'coin', go: 'raise' }; }
 /** Changes when the ground looks different. */
 export const landSig = (p: number) => lotsIn(p).map(l => l.n + ':' + l.a.map(a => (!a ? '-' : a.k === 'house' ? 'h' + (houseOn(l)?.plot ?? 0) : a.k)).join()).join('|');

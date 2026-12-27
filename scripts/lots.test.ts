@@ -32,3 +32,5 @@ test('lives from before land came in lots keep what they owned', () => {
 });
 
 test('people needing help are counted place by place', () => { start(5); G.D().tut = undefined; let n = 0; for (let i = 0; i < PLACES.length; i++) { const o = G.offers(i); assert.ok(o.length <= 3); n += o.length; assert.deepEqual(G.offers(i), o, 'stays put'); } assert.ok(n > 20); });
+
+test('a small lot is a few years of a newcomer\'s savings, and sells for less than it cost', () => { start(0); for (let i = 0; i < PLACES.length; i++) { G.me().at = i; const c = G.lotPrice(G.sizesOf(i).indexOf(2)); assert.ok(c >= 1400 && c <= 3500, `${PLACES[i].n} ${c}`); } go('village'); const d = G.D(); d.coin = 9999; const c = G.lotPrice(2); G.buyLot(2); assert.equal(G.lotSale(G.lotOf(2)!), Math.round(c * 0.8)); const old = G.lotOf(2)!; delete old.c; assert.ok(G.lotSale(old) < 100, 'land from cheaper days is no gold mine'); });

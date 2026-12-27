@@ -17,7 +17,8 @@ export interface Home { id: number; p: number; /** The lot it stands on. */ lot?
 /** One area of a lot. k: a yard's kind, or 'house' (then lv is the house's id). w: who works it. */
 export interface Area { k: string; lv: number; w: number; last: number }
 /** A piece of land you own: which place, which of its lots, and what stands on each area. */
-export interface Lot { p: number; n: number; a: (Area | null)[] }
+/** `c`: what was paid for it. */
+export interface Lot { p: number; n: number; a: (Area | null)[]; c?: number }
 export interface Holding { id: number; k: string; p: number; lv: number; m: number; last: number }
 export interface Claim { o: number; by: 'blood' | 'marriage' | 'forged' | 'promise'; s: number }
 export interface Captive { id: number; since: number; price: number; why: string }
