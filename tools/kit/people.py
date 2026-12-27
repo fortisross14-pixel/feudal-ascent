@@ -1,6 +1,18 @@
 """Heads, hair, beards, arms and legs. Adult is 1.75 m. Shoulder (.19,1.2) elbow (.245,.98) hip (.09,.8) knee (.095,.43) neck 1.32."""
 from lib import *
 HY=1.53
+def curve(pts,rad,k=2):
+    """Round off a few guide points into a soft strand."""
+    P_=[Vector(p) for p in pts]; n=len(P_)
+    if n<3: return pts,rad
+    rad=rad if isinstance(rad,(list,tuple)) else [rad]*n; o=[]; r=[]
+    for i in range(n-1):
+        a,b,c,d=P_[max(0,i-1)],P_[i],P_[i+1],P_[min(n-1,i+2)]
+        for j in range(k): t=j/k; o.append(.5*((2*b)+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t*t*t)); u=t*t*(3-2*t); r.append(rad[i]*(1-u)+rad[i+1]*u)
+    return o+[P_[-1]],r+[rad[-1]]
+_tube=P.tube
+def tube(s,pts,rad,mat,seg=6,flat=1.0): return _tube(s,*curve(pts,rad),mat,seg,flat) if mat=='hair' else _tube(s,pts,rad,mat,seg,flat)
+P.tube=tube
 def skull(p,f):
     """One smooth surface from front, back and side widths by height."""
     X=[(.196,.0,.0,.0),(.186,.058,.055,.07),(.155,.115,.103,.128),(.1,.154,.143,.166),(.04,.166,.158,.178),(-.02,.163,.161,.174),(-.065,.15,.16,.155),(-.105,.126,.155,.125),(-.14,.094,.144,.09),(-.165,.058,.126,.055),(-.176,.025,.1,.01),(-.178,.0,.06,-.06)] if f else [(.196,.0,.0,.0),(.186,.06,.055,.07),(.155,.12,.103,.13),(.1,.16,.145,.168),(.04,.171,.16,.18),(-.02,.169,.162,.178),(-.065,.161,.162,.162),(-.105,.146,.16,.14),(-.145,.118,.153,.105),(-.175,.078,.134,.065),(-.188,.035,.105,.015),(-.19,.0,.06,-.06)]
@@ -30,7 +42,7 @@ eyes('eyf_a',1.14,1,.007,0,True,occ=('head_f',)); eyes('eyf_b',1.1,.78,.008,.004
 # brows, from a pencil line to a hedge
 def brow(n,t,y0,y1,y2,x0=.03,flat=.6,z=0):
     b=P(n,occ=('head_m',),reach=.09,angle=75)
-    for s in (1,-1): b.tube([(s*x0,HY+y0,.1545+z),(s*.062,HY+y1,.153+z),(s*.101,HY+y2,.131+z)],[t*.85,t,t*.35],'hair',6,flat)
+    for s in (1,-1): b.tube([(s*x0,HY+y0,.1545+z),(s*.062,HY+y1,.153+z),(s*.101,HY+y2,.131+z)],[t*1.05,t*1.3,t*.4],'hair',6,flat)
     return b
 brow('brow_a',.011,.07,.079,.068); brow('brow_b',.0068,.07,.085,.069); brow('brow_c',.0155,.066,.076,.064,.024,.75,.002); brow('brow_d',.0125,.06,.078,.079,.027); brow('brow_e',.0095,.082,.08,.062); brow('brow_f',.005,.073,.094,.076)
 b=brow('brow_g',.0165,.064,.073,.06,.012,.8,.003)
@@ -64,23 +76,25 @@ P('wrinkle',occ=('head_m',),reach=.1).tube([(-.06,HY+.115,.137),(0,HY+.122,.149)
 for s in (1,-1): PARTS['wrinkle'].tube([(s*.046,HY-.055,.148),(s*.062,HY-.085,.138),(s*.06,HY-.11,.127)],.0035,'lip',4)
 P('scar',occ=('head_m',),reach=.1).tube([(.085,HY+.085,.136),(.074,HY+.03,.1685),(.078,HY-.04,.153),(.066,HY-.085,.138)],.0045,'lip',4)
 # hair: a cap cut on a tilted hairline (high at the brow, low at the nape) with swept locks on top
-def H(n,occ=('head_m',),angle=55): return P(n,occ=occ,reach=.1,angle=angle)
+def H(n,occ=('head_m',),angle=80): return P(n,occ=occ,reach=.1,angle=angle)
 def cap(q,k=1.0,front=.125,slope=.62,mat='hair'):
     q.ell((0,HY+.016,-.01),(.177*k,.196*k,.187*k),mat,seg=20,rings=14); b=q.bm; b.faces.ensure_lookup_table(); fs=b.faces[q.last:]; vs=list({v for f in fs for v in f.verts}); es=list({e for f in fs for e in f.edges})
     c=Vector((0,HY+front,.17)); n=Vector((0,1,-slope)).normalized(); bmesh.ops.bisect_plane(b,geom=vs+es+list(fs),plane_co=c,plane_no=-n,clear_outer=True); return q
 def lock(q,pts,r,mat='hair',seg=6,flat=.5): return q.tube(pts,r,mat,seg,flat)
 def fringe(q,part=0.0,n=10,lift=.0,drop=.0,r=.034):
+    n=max(5,round(n*.68)); r*=1.4
     """Locks swept from a parting, over the brow and down to the ears."""
     for s in (1,-1):
         for i in range(n):
-            u=i/(n-1); x0=part+s*.012; top=(x0,HY+.21-.012*u,.07-.2*u); a=(.55+1.05*u)*s; mid=(x0*.5+math.sin(a)*.115,HY+.187-.02*u,.12*math.cos(a)-.01); end=(math.sin(a+s*.32)*.182,HY+.112-lift*0-.1*u-drop,.178*math.cos(a+s*.32)-.006); q.tube([top,mid,((mid[0]+end[0])*.56,(mid[1]+end[1])*.5+.018,(mid[2]+end[2])*.56),end],[r*.6,r,r*.95,r*.25],'hair',6,.42)
+            u=i/(n-1); x0=part+s*.012; top=(x0,HY+.21-.012*u,.07-.2*u); a=(.55+1.05*u)*s; mid=(x0*.5+math.sin(a)*.115,HY+.187-.02*u,.12*math.cos(a)-.01); end=(math.sin(a+s*.32)*.182,HY+.112-lift*0-.1*u-drop,.178*math.cos(a+s*.32)-.006); q.tube([top,mid,((mid[0]+end[0])*.56,(mid[1]+end[1])*.5+.018,(mid[2]+end[2])*.56),end],[r*.6,r,r*.95,r*.2],'hair',6,.5)
 def nape(q,y,n=11,r=.04,wig=.0,rad=.178):
-    for i in range(n): a=math.pi+(i-(n-1)/2)*(3.0/(n-1)); q.tube([(math.sin(a)*rad*.96,HY+.09,rad*math.cos(a)-.006),(math.sin(a)*rad*1.03,HY-.02,rad*1.02*math.cos(a)-.006),(math.sin(a)*rad*(.94 if y>-.2 else 1.04),HY+y*.75,rad*.95*math.cos(a)-.008),(math.sin(a)*rad*.85,HY+y-(i%2)*wig,rad*.8*math.cos(a)-.012)],[r*.8,r,r*.9,r*.15],'hair',6,.5)
+    n=max(6,round(n*.7)); r*=1.38
+    for i in range(n): a=math.pi+(i-(n-1)/2)*(3.0/(n-1)); q.tube([(math.sin(a)*rad*.96,HY+.09,rad*math.cos(a)-.006),(math.sin(a)*rad*1.03,HY-.02,rad*1.02*math.cos(a)-.006),(math.sin(a)*rad*(.94 if y>-.2 else 1.04),HY+y*.75,rad*.95*math.cos(a)-.008),(math.sin(a)*rad*.85,HY+y-(i%2)*wig,rad*.8*math.cos(a)-.012)],[r*.8,r,r*.9,r*.12],'hair',6,.48)
 q=H('hair_crop'); cap(q,.99,.13,.75)
 for i in range(12): a=(i-5.5)*.19; q.tube([(math.sin(a)*.1,HY+.205-abs(a)*.02,.03),(math.sin(a)*.15,HY+.168-abs(a)*.03,.115*math.cos(a)),(math.sin(a)*.166,HY+.128-abs(a)*.035,.152*math.cos(a))],[.022,.024,.006],'hair',5,.5)
 q=H('hair_short'); cap(q,1.01,.12); fringe(q,.05,8); nape(q,-.13,wig=.02)
 q=H('hair_bowl'); cap(q,1.02,.09,.35)
-for i in range(24): a=i/24*TAU+.13; y=HY+.082 if math.cos(a)>.45 else HY-.035; q.tube([(math.sin(a)*.09,HY+.19,.09*math.cos(a)-.01),(math.sin(a)*.166,HY+.135,.17*math.cos(a)-.008),(math.sin(a)*.184,y,.187*math.cos(a)-.006)],[.026,.03,.02],'hair',5,.5)
+for i in range(17): a=i/17*TAU+.13; y=HY+.082 if math.cos(a)>.45 else HY-.035; q.tube([(math.sin(a)*.09,HY+.19,.09*math.cos(a)-.01),(math.sin(a)*.166,HY+.135,.17*math.cos(a)-.008),(math.sin(a)*.184,y,.187*math.cos(a)-.006)],[.034,.043,.026],'hair',6,.5)
 q=H('hair_long'); cap(q,1.02,.125); fringe(q,.0,9); nape(q,-.3,13,.044,.025)
 for s in (1,-1): 
     for i in range(3): q.tube([(s*.168,HY+.08,.05-i*.03),(s*.186,HY-.03,.042-i*.035),(s*.18,HY-.17,.03-i*.035),(s*.165,HY-.27-.02*(i%2),.035-i*.035)],[.03,.034,.028,.005],'hair',6,.5)
@@ -179,8 +193,8 @@ def thigh(n,mat,k=1): p=P('lu_'+n,occ=(),reach=.15); p.tube([(.088,.82,0),(.093,
 def foot(p,mat,k=1): p.ell((.097,.045,.035),(.05*k,.045,.115*k),mat,11,7,pw=.75,half=-.95); p.box((.092*k,.02,.215*k),(.097,.01,.036),'dark',.008)
 def shin(n,mat,k=1): p=P('ls_'+n,occ=(),reach=.15,ground=True); p.ell((.095,.43,0),(.055*k,.055*k,.055*k),mat,9,6); p.tube([(.095,.43,0),(.096,.3,-.008),(.097,.1,0)],[.055*k,.056*k,.036*k],mat,11); return p
 thigh('hose','cloth2'); p=shin('hose','cloth2'); foot(p,'leather'); p.lathe([(.043,.07),(.05,.075),(.049,.11),(.041,.115)],'leather',10,c=(.097,0,0),cap=False)
-p=shin('boots','cloth2',.95); foot(p,'leather',1.06); p.lathe([(.042,.06),(.052,.1),(.062,.24),(.07,.36),(.063,.365)],'leather',11,c=(.096,0,-.003),cap=False); p.lathe([(.064,.335),(.075,.34),(.076,.375),(.065,.38)],'trim',11,c=(.096,0,-.003),cap=False)
-p=shin('wrap','cloth2',.95); foot(p,'leather',.98)
+p=shin('boots','cloth2',.84); foot(p,'leather',1.06); p.lathe([(.042,.06),(.052,.1),(.062,.24),(.07,.36),(.063,.365)],'leather',11,c=(.096,0,-.003),cap=False); p.lathe([(.064,.335),(.075,.34),(.076,.375),(.065,.38)],'trim',11,c=(.096,0,-.003),cap=False)
+p=shin('wrap','cloth2',.88); foot(p,'leather',.98)
 for k in range(5): p.lathe([(.042+k*.0045,-.014),(.05+k*.0045,-.008),(.05+k*.0045,.01),(.042+k*.0045,.016)],'paper',9,c=(.0965,.12+k*.05,-.002-k*.0015),rot=R(z=.18 if k%2 else -.18),cap=False)
 p=thigh('plate','metal',1.04); p.lathe([(.068,.55),(.082,.56),(.09,.72),(.08,.74)],'metal',11,c=(.092,0,0),cap=False)
 p=shin('plate','metal',1.12); foot(p,'metal',1.05); p.ell((.095,.435,.022),(.062,.056,.056),'metal',10,7); p.ell((.095,.435,.07),(.02,.03,.016),'gold',7,5); p.lathe([(.061,.375),(.068,.38),(.067,.392),(.06,.396)],'gold',11,c=(.095,0,0),cap=False)

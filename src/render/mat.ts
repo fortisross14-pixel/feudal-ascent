@@ -3,27 +3,31 @@ import * as THREE from 'three';
 import { shades } from './kit.ts';
 /** Anything standing between the camera and the player turns to a fine mesh, so you never lose yourself behind a roof. */
 export const CUT = { on: false, p: new THREE.Vector3() };
-export const U = { uCut: { value: new THREE.Vector4() }, uT: { value: 0 }, uNight: { value: 0 }, uSnow: { value: 0 }, uWind: { value: 1 }, uRim: { value: new THREE.Color(0xffd9a8) } };
+/** Six points for each of nine skeletons: shoulder, elbow, hip, knee, neck, and (seat, leg length). The first is the standard one, for children and horses. */
+export const JOINTS = Array.from({ length: 54 }, (_, i) => new THREE.Vector3(...([[0.19, 1.2, 0], [0.245, 0.98, 0], [0.09, 0.8, 0], [0.095, 0.43, 0], [0, 1.32, 0], [0, 1, 0]] as const)[i % 6]));
+export const U = { uJ: { value: JOINTS }, uCut: { value: new THREE.Vector4() }, uT: { value: 0 }, uNight: { value: 0 }, uSnow: { value: 0 }, uWind: { value: 1 }, uRim: { value: new THREE.Color(0xffd9a8) } };
 /** Bones. People: 0 torso, 1 head, 2/3 right upper and fore arm, 4/5 left, 6/7 right thigh and shin, 8/9 left. Horse: 11-14 legs, 15 neck. World: 20 flag, 21 wheel, 22 foliage. */
 export const B = { torso: 0, head: 1, armR: 2, foreR: 3, armL: 4, foreL: 5, legR: 6, shinR: 7, legL: 8, shinL: 9, hFR: 11, hFL: 12, hBR: 13, hBL: 14, neck: 15, flag: 20, spin: 21, leaf: 22 } as const;
 const RIG = /* glsl */`
 attribute vec2 aData; uniform float uT, uWind; varying float vGlow; varying float vUp; varying float vWall;
 #ifdef RIG
-attribute vec4 iA, iB, iC, iD; varying float vFlash;
+attribute vec4 iA, iB, iC, iD; varying float vFlash; uniform vec3 uJ[54];
 void rx(inout vec3 p, inout vec3 n, vec3 o, float a){ float s = sin(a), c = cos(a); p -= o; p.yz = vec2(p.y*c + p.z*s, p.z*c - p.y*s); p += o; n.yz = vec2(n.y*c + n.z*s, n.z*c - n.y*s); }
 void rz(inout vec3 p, inout vec3 n, vec3 o, float a){ float s = sin(a), c = cos(a); p -= o; p.xy = vec2(p.x*c - p.y*s, p.x*s + p.y*c); p += o; n.xy = vec2(n.x*c - n.y*s, n.x*s + n.y*c); }
 void ry(inout vec3 p, inout vec3 n, vec3 o, float a){ float s = sin(a), c = cos(a); p -= o; p.xz = vec2(p.x*c + p.z*s, p.z*c - p.x*s); p += o; n.xz = vec2(n.x*c + n.z*s, n.z*c - n.x*s); }
 void rig(inout vec3 p, inout vec3 n){
-  float b = floor(aData.x + .5); vFlash = iD.w;
+  float id = floor(aData.x + .5), b = mod(id, 32.); int J = int(id/32.)*6; vFlash = iD.w;
   if (b < 10.) {
-    bool top = true;
-    if (b < .5) { top = p.y > .86; if (!top) { float k = smoothstep(-.09,.09,p.x), a = mix(iC.z, iC.x, k); float w = smoothstep(.88,.62,p.y); a = p.z > 0. ? max(a, -.1) : min(a, max(.1, a*.75)); rx(p, n, vec3(0.,.84,0.), a*w*.82); } }
-    else if (b < 1.5) { vec3 o = vec3(0.,1.32,0.); p = o + (p - o)*iD.y; rx(p, n, o, -iA.w); ry(p, n, o, iB.w); }
-    else if (b < 3.5) { if (b > 2.5) rx(p, n, vec3(.245,.98,0.), iA.z); rx(p, n, vec3(.19,1.2,0.), iA.x); rz(p, n, vec3(.19,1.2,0.), iA.y); }
-    else if (b < 5.5) { if (b > 4.5) rx(p, n, vec3(-.245,.98,0.), iB.z); rx(p, n, vec3(-.19,1.2,0.), iB.x); rz(p, n, vec3(-.19,1.2,0.), -iB.y); }
-    else if (b < 7.5) { if (b > 6.5) rx(p, n, vec3(.095,.43,0.), -iC.y); rx(p, n, vec3(.09,.8,0.), iC.x); top = false; }
-    else { if (b > 8.5) rx(p, n, vec3(-.095,.43,0.), -iC.w); rx(p, n, vec3(-.09,.8,0.), iC.z); top = false; }
-    if (top) rx(p, n, vec3(0.,.86,0.), -iD.x);
+    bool top = true; vec3 S = uJ[J], E = uJ[J+1], H = uJ[J+2], K = uJ[J+3], N = uJ[J+4], X = uJ[J+5], F = vec3(-1.,1.,1.);
+    if (b < .5) { top = p.y > H.y + .06; if (!top) { float k = smoothstep(-.09,.09,p.x), a = mix(iC.z, iC.x, k), w = 1. - smoothstep(H.y - .18*X.y, H.y + .08*X.y, p.y); a = p.z > 0. ? max(a, -.1) : min(a, max(.1, a*.75)); rx(p, n, vec3(0., H.y + .04, H.z), a*w*.82); } }
+    else if (b < 1.5) { vec3 o = N; p = o + (p - o)*iD.y; rx(p, n, o, -iA.w); ry(p, n, o, iB.w); }
+    else if (b < 3.5) { if (b > 2.5) rx(p, n, E, iA.z); rx(p, n, S, iA.x); rz(p, n, S, iA.y); }
+    else if (b < 5.5) { if (b > 4.5) rx(p, n, E*F, iB.z); rx(p, n, S*F, iB.x); rz(p, n, S*F, -iB.y); }
+    else if (b < 7.5) { if (b > 6.5) rx(p, n, K, -iC.y); rx(p, n, H, iC.x); top = false; }
+    else { if (b > 8.5) rx(p, n, K*F, -iC.w); rx(p, n, H*F, iC.z); top = false; }
+    if (top) rx(p, n, vec3(0., H.y + .06, H.z), -iD.x);
+    // poses are written for the standard legs: shorter or longer ones still end on the floor, and everyone sits on top of the seat
+    if (J > 0) { vec2 c = cos(iC.xz), d = cos(iC.xz - iC.yw), r = (H.y - K.y)*c + K.y*d, q = .37*c + .43*d; p.y += iD.z > .5 ? .8 - H.y + X.x : max(r.x, r.y) - H.y - max(q.x, q.y) + .8; }
   } else if (b < 14.5) { float a = b < 11.5 ? iC.x : b < 12.5 ? iC.y : b < 13.5 ? iC.z : iC.w; rx(p, n, vec3(0., .92, b < 12.5 ? .5 : -.52), a); }
   else if (b < 15.5) { rx(p, n, vec3(0., 1.15, .42), iA.w); }
 }
@@ -83,7 +87,7 @@ export function depth(rig: boolean): THREE.MeshDepthMaterial {
   m.customProgramCacheKey = () => 'dep' + (rig ? 1 : 0); return m;
 }
 export const RIGMAT = lit({ rig: true }), RIGDEP = depth(true), WORLD = lit(), GROUND = lit({ ground: true }), WORLDDEP = depth(false);
-/** Pose: [armR fwd, armR out, elbowR, headPitch, armL fwd, armL out, elbowL, headYaw, legR, kneeR, legL, kneeL, lean, headScale, spare, flash] */
+/** Pose: [armR fwd, armR out, elbowR, headPitch, armL fwd, armL out, elbowL, headYaw, legR, kneeR, legL, kneeL, lean, headScale, seated, flash] */
 export type Pose = Float32Array;
 const D = new THREE.Object3D();
 /** What the camera can see. People outside it are not drawn at all. */

@@ -31,7 +31,12 @@ export const mixC = (a: number, b: number, k: number) => new THREE.Color(a).lerp
 export const shade = (a: number, k: number) => { const c = new THREE.Color(a); c.offsetHSL(0, 0, k); return c.getHex(); };
 
 const v = new THREE.Vector3(), nm = new THREE.Matrix3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(), T = new THREE.Vector3();
-/** Growable mesh builder. */
+const n1 = new THREE.Vector3(), ta = new THREE.Vector3(), tb = new THREE.Vector3(), pa = new THREE.Vector3(), pb = new THREE.Vector3();
+/** Bend a point, and lean its normal the way the surface around it went. */
+function turn(W: (v: THREE.Vector3) => void, p: THREE.Vector3, n: THREE.Vector3) {
+  if (n.lengthSq() < 0.01) { W(p); return; } const e = 0.004; ta.set(Math.abs(n.y) < 0.9 ? 0 : 1, Math.abs(n.y) < 0.9 ? 1 : 0, 0).cross(n).normalize(); tb.crossVectors(n, ta); pa.copy(p).addScaledVector(ta, e); pb.copy(p).addScaledVector(tb, e); W(p); W(pa); W(pb); pa.sub(p); pb.sub(p); ta.crossVectors(pa, pb); const l = ta.length(); if (l > 1e-9) { ta.divideScalar(l); if (ta.dot(n) > -0.2) n.copy(ta); }
+}
+export const matNo = (m: Mat) => MATS.indexOf(m);
 /** Fewer triangles, same outline: points close together become one. Parts on different joints stay apart. */
 function thin(pos: number[], dat: number[], idx: number[], c: number): number[] {
   const n = pos.length / 3, rep = new Uint32Array(n), m = new Map<number, number>(), o: number[] = [], done = new Set<number>();
@@ -42,23 +47,25 @@ function thin(pos: number[], dat: number[], idx: number[], c: number): number[] 
 /** Swap in the stand-in while shadows are drawn. */
 export function shades(m: THREE.Mesh) { const s = m.geometry.userData.shade as [number, number] | undefined; if (!s) return; m.onBeforeShadow = (_r, _o, _c, _s, g) => (g as THREE.BufferGeometry).setDrawRange(s[0], s[1]); m.onAfterShadow = (_r, _o, _c, _s, g) => (g as THREE.BufferGeometry).setDrawRange(0, s[0]); }
 export class Build {
-  pos: number[] = []; nor: number[] = []; col: number[] = []; dat: number[] = []; idx: number[] = []; bone = 0; /** Bends points on their way in, so one sculpted head can be many. */ warp: ((v: THREE.Vector3) => void) | null = null;
+  pos: number[] = []; nor: number[] = []; col: number[] = []; dat: number[] = []; idx: number[] = []; bone = 0; /** Bends points on their way in, so one garment fits every body. */ warp: ((v: THREE.Vector3) => void) | null = null;
   private m = new THREE.Matrix4(); private st: THREE.Matrix4[] = [];
   push(x = 0, y = 0, z = 0, ry = 0, s: number | [number, number, number] = 1, rx = 0, rz = 0) { this.st.push(this.m.clone()); this.m.multiply(M.compose(T.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz, 'YXZ')), typeof s === 'number' ? S.set(s, s, s) : S.set(...s))); return this; }
   pop() { this.m = this.st.pop()!; return this; }
-  add(name: string, pal: Float32Array, flip = false, jit = 0) {
-    const p = part(name), base = this.pos.length / 3, f = flip ? -1 : 1; nm.getNormalMatrix(this.m);
+  add(name: string, pal: Float32Array, flip = false, jit = 0, skip = -1) {
+    const p = part(name), base = this.pos.length / 3, f = flip ? -1 : 1, W = this.warp; nm.getNormalMatrix(this.m);
     const inv = (this.m.determinant() < 0) !== flip, j = jit ? 1 + jit : 1;
     for (let i = 0; i < p.n; i++) {
-      v.set(p.pos[i * 3] * f, p.pos[i * 3 + 1], p.pos[i * 3 + 2]); this.warp?.(v); v.applyMatrix4(this.m); this.pos.push(v.x, v.y, v.z);
-      v.set(p.nor[i * 3] * f, p.nor[i * 3 + 1], p.nor[i * 3 + 2]).applyMatrix3(nm).normalize(); this.nor.push(v.x, v.y, v.z);
+      v.set(p.pos[i * 3], p.pos[i * 3 + 1], p.pos[i * 3 + 2]); n1.set(p.nor[i * 3], p.nor[i * 3 + 1], p.nor[i * 3 + 2]); if (W) turn(W, v, n1); v.x *= f; n1.x *= f; v.applyMatrix4(this.m); this.pos.push(v.x, v.y, v.z);
+      n1.applyMatrix3(nm).normalize(); this.nor.push(n1.x, n1.y, n1.z);
       const k = p.mat[i] * 3, a = 0.24 + 0.76 * (p.ao[i] / 255); // shade leans warm, never grey
       this.col.push(pal[k] * a * j, pal[k + 1] * a * (0.93 + 0.07 * a) * j, pal[k + 2] * a * (0.88 + 0.12 * a) * j); this.dat.push(this.bone, GLOW.get(p.mat[i]) ?? 0);
     }
-    for (let i = 0; i < p.idx.length; i += 3) this.idx.push(base + p.idx[i], base + p.idx[i + (inv ? 2 : 1)], base + p.idx[i + (inv ? 1 : 2)]);
+    for (let i = 0; i < p.idx.length; i += 3) if (skip < 0 || p.mat[p.idx[i]] !== skip) this.idx.push(base + p.idx[i], base + p.idx[i + (inv ? 2 : 1)], base + p.idx[i + (inv ? 1 : 2)]);
     return this;
   }
   put(name: string, pal: Float32Array, x: number, y: number, z: number, ry = 0, s: number | [number, number, number] = 1, jit = 0) { return this.push(x, y, z, ry, s).add(name, pal, false, jit).pop(); }
+  /** One loose point, placed like everything else. */
+  vert(p: number[], n: number[], c: number[]) { v.set(p[0], p[1], p[2]).applyMatrix4(this.m); this.pos.push(v.x, v.y, v.z); this.nor.push(n[0], n[1], n[2]); this.col.push(c[0], c[1], c[2]); this.dat.push(this.bone, 0); return this.pos.length / 3 - 1; }
   /** Flat coloured triangles, for ground and roads. */
   tri(a: number[], b: number[], c: number[], hex: number, k = 1) {
     const i = this.pos.length / 3, ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], wx = c[0] - a[0], wy = c[1] - a[1], wz = c[2] - a[2]; let x = uy * wz - uz * wy, y = uz * wx - ux * wz, z = ux * wy - uy * wx; const l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l; if (y < 0) { [b, c] = [c, b]; x = -x; y = -y; z = -z; }
