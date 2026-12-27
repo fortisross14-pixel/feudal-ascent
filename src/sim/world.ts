@@ -2,6 +2,7 @@
 import { FAMILY, given } from './names.ts';
 import { DAYS, GOODS, GT, JOBS, KINGDOMS, LANES, OFF, PLACES, ROADS, SI, SKILLS, type PType, type Skill, type Slot, type Track } from './defs.ts';
 import { credit } from './jobs.ts';
+import { settleOld } from './lots.ts';
 import { bell, best, chance, clamp, hash, pick, rf, ri, rnd, seed, seedNow } from './rng.ts';
 export interface Face { skin: number; hair: number; hc: number; beard: number; iris: number; nose: number; w: number; /** Shape of the face, 0 to 99 each, in the order figure.ts lists them. */ g?: number[]; /** Which eyes, brows, mouth and marks. */ e?: number; br?: number; m?: number; x?: number; /** Which of the nine heads, 0 to 8, and which of the four bodies, 0 to 3. */ hd?: number; bd?: number }
 export interface Person {
@@ -12,25 +13,32 @@ export interface House { id: number; n: string; k: number; c1: number; c2: numbe
 export interface Office { id: number; kind: string; p: number; k: number; who: number; since: number; vac?: number }
 export interface Place { id: number; n: string; t: PType; k: number; k0: number; x: number; y: number; pop: number; w: number; war: number; pr: number[]; ev?: { t: string; g?: number; m: number; until: number } }
 export interface War { a: number; d: number; sc: number; since: number; tgt: number; last: string }
-export interface Home { id: number; p: number; plot: number; w: number; h: number; rooms: { t: string; x: number; y: number; lv: number }[] }
+export interface Home { id: number; p: number; /** The lot it stands on. */ lot?: number; plot: number; w: number; h: number; rooms: { t: string; x: number; y: number; lv: number }[] }
+/** One area of a lot. k: a yard's kind, or 'house' (then lv is the house's id). w: who works it. */
+export interface Area { k: string; lv: number; w: number; last: number }
+/** A piece of land you own: which place, which of its lots, and what stands on each area. */
+export interface Lot { p: number; n: number; a: (Area | null)[] }
 export interface Holding { id: number; k: string; p: number; lv: number; m: number; last: number }
 export interface Claim { o: number; by: 'blood' | 'marriage' | 'forged' | 'promise'; s: number }
 export interface Captive { id: number; since: number; price: number; why: string }
 export interface Dyn {
   h: number; coin: number; pre: number; inf: number; leg: number; men: number; mor: number; inv: string[]; eq: Partial<Record<Slot, string>>; homes: Home[]; home: number; biz: Holding[]; debt: { a: number; r: number; s: number }[]; goods: number[]; paid: number[];
-  claims: Claim[]; caps: Captive[]; rep: number[]; /** The last job worked by hand. */ routine: { t: 'job'; id: string } | null; /** The last lesson taken, and what to fill skipped days with. */ study?: string; fill?: 'job' | 'study' | 'rest';
+  claims: Claim[]; caps: Captive[]; rep: number[]; /** The last job worked by hand. */ routine: { t: 'job' | 'own'; id: string } | null; /** The last lesson taken, and what to fill skipped days with. */ study?: string; fill?: 'job' | 'study' | 'rest';
   /** Hour of the day, 6 to 26. */ hr: number; /** Rest, food, company: 0 to 100. */ need: [number, number, number]; /** Things that can only be done once a day. */ did: Record<string, 1>; /** Coin at sunrise. */ dawn: number; done: string[]; gen: number; stat: Record<string, number>; heir: number; sides: Record<string, number>;
-  /** A rented bed: where, a room (0) or a cottage (1), and what it costs each season. */ rent?: { p: number; k: 0 | 1; c: number }; /** How far the first-day lessons have got; missing once they are over. */ tut?: number; errs?: Errand[]; /** Shifts worked at each job, guilds joined, and small things carried. */ jobs?: Record<string, number>; guilds?: string[]; bag?: Record<string, number>; offers?: { p: number; s: number; l: Errand[] };
+  /** A rented bed: where, a room (0) or a cottage (1), and what it costs each season. */ rent?: { p: number; k: 0 | 1; c: number }; /** How far the first-day lessons have got; missing once they are over. */ tut?: number; errs?: Errand[]; /** Shifts worked at each job, guilds joined, and small things carried. */ jobs?: Record<string, number>; guilds?: string[]; bag?: Record<string, number>; /** Who wants something, place by place. */ board?: Record<number, { d: number; l: Errand[] }>;
+  /** Land, building materials (timber, stone, iron), and sets for rooms and trades. */ lots?: Lot[]; mat?: [number, number, number]; kits?: Record<string, number>;
 }
 export interface Log { s: number; t: string; i: string; big?: 1; me?: 1; k?: number }
 export interface Ev { id: string; a?: any }
 export interface State { v: number; seed: number; day: number; me: number; nid: number; P: Record<number, Person>; H: House[]; O: Office[]; L: Place[]; wars: War[]; rl: number[][]; tre: number[]; D: Dyn; log: Log[]; ev: Ev[]; tour: { p: number; s: number; t: number }[]; over?: 1; hist: { s: number; w: number; p: number }[]; past: number[] }
 export let S: State;
-export const load = (s: State) => { S = s; seed(s.seed); dist = null; if (s.v < 2) older(s); if (s.v < 3) grown(s); };
+export const load = (s: State) => { S = s; seed(s.seed); dist = null; if (s.v < 2) older(s); if (s.v < 3) grown(s); if (s.v < 4) landed(s); };
+/** Lives begun before land came in lots. */
+function landed(s: State) { s.v = 4; if (!s.D) return; settleOld(); delete (s.D as { offers?: unknown }).offers; }
 /** Lives begun before trades had levels: their skill speaks for the years they put in, and every town gets its young people. */
 function grown(s: State) { s.v = 3; if (s.D && s.P[s.me]) { credit(); if ((s.P[s.me].trk?.guild?.[0] ?? -1) >= 1) s.D.guilds = ['smith', 'wood', 'tailor', 'trade', 'dock']; } if (s.D && s.P[s.me]) youths(s.L[s.P[s.me].at], 2); }
 /** Lives begun when a season had thirty days and nobody had to eat. Season, year and everybody's age stay as they were. */
-function older(s: State) { const q = Math.floor(s.day / 30), d = s.D; s.day = q * DAYS + Math.min(DAYS - 1, Math.floor(((s.day % 30) * DAYS) / 30)); d.hr = 8; d.need = [90, 70, 60]; d.did = {}; d.dawn = d.coin; const r = d.routine as { t: string; id: string } | null; if (r && r.t === 'lesson') d.study = r.id; if (r && r.t !== 'job') d.routine = null; d.offers = undefined; if (d.tut !== undefined && d.tut >= 3) d.tut++; const m = s.P[s.me], w = m && s.P[m.sp]; if (w) w.love = 65; for (const id in s.P) { const p = s.P[id]; if (p.rel > 20) p.tru = Math.round(p.rel * 0.35); } s.v = 2; }
+function older(s: State) { const q = Math.floor(s.day / 30), d = s.D; s.day = q * DAYS + Math.min(DAYS - 1, Math.floor(((s.day % 30) * DAYS) / 30)); d.hr = 8; d.need = [90, 70, 60]; d.did = {}; d.dawn = d.coin; const r = d.routine as { t: string; id: string } | null; if (r && r.t === 'lesson') d.study = r.id; if (r && r.t !== 'job') d.routine = null; if (d.tut !== undefined && d.tut >= 3) d.tut++; const m = s.P[s.me], w = m && s.P[m.sp]; if (w) w.love = 65; for (const id in s.P) { const p = s.P[id]; if (p.rel > 20) p.tru = Math.round(p.rel * 0.35); } s.v = 2; }
 export const dump = () => { S.seed = seedNow(); return JSON.stringify(S); };
 export const SE = () => Math.floor(S.day / DAYS);
 export const YEAR0 = 412;
@@ -112,11 +120,11 @@ function family(pl: Place, st: 0 | 1 | 2, role: string, h = newHouse(pl.k, st)):
 /** Nobody should have to marry the only stranger in town: keep a few unmarried people of eighteen to twenty-five everywhere. */
 export function youths(pl: Place, n: number, p = 1) {
   const L = people().filter(x => x.at === pl.id && x.sp < 0 && x.role !== 'monk' && x.id !== S.me && !(S.me >= 0 && S.P[S.me] && kin(x)) && age(x) >= 18 && age(x) <= 25);
-  for (const f of [true, false]) for (let i = L.filter(x => x.f === f).length; i < n; i++) if (chance(p)) { const mv = people().filter(x => x.k === pl.k && x.at !== pl.id && x.f === f && x.sp < 0 && x.st < 2 && !x.off.length && x.id !== S.me && x.love < 5 && Math.abs(x.rel) < 14 && x.role !== 'monk' && !mine(x) && !(S.me >= 0 && S.P[S.me] && kin(x)) && !(S.D?.errs ?? []).some(e => e.by === x.id || e.to === x.id) && age(x) >= 18 && age(x) <= 24); if (mv.length > 2) { const q = pick(mv); q.at = pl.id; q.cha = Math.max(q.cha, ri(8, 15)); continue; } const r = pick(ROLES[pl.t].filter(q => !['monk', 'priest', 'banker', 'scholar', 'healer'].includes(q)).concat('maker', 'keeper')), st = chance(0.25) ? 1 : 0, a = ri(18, 23), q = person({ k: pl.k, at: pl.id, h: newHouse(pl.k, st).id, st, f, role: r }, a); skillUp(q, r, a); q.cha = Math.max(q.cha, ri(8, 15)); }
+  for (const f of [true, false]) for (let i = L.filter(x => x.f === f).length; i < n; i++) if (chance(p)) { const mv = people().filter(x => x.k === pl.k && x.at !== pl.id && x.f === f && x.sp < 0 && x.st < 2 && !x.off.length && x.id !== S.me && x.love < 5 && Math.abs(x.rel) < 14 && x.role !== 'monk' && !mine(x) && !x.hired && !(S.me >= 0 && S.P[S.me] && kin(x)) && !(S.D?.errs ?? []).some(e => e.by === x.id || e.to === x.id) && age(x) >= 18 && age(x) <= 24); if (mv.length > 2) { const q = pick(mv); q.at = pl.id; q.cha = Math.max(q.cha, ri(8, 15)); continue; } const r = pick(ROLES[pl.t].filter(q => !['monk', 'priest', 'banker', 'scholar', 'healer'].includes(q)).concat('maker', 'keeper')), st = chance(0.25) ? 1 : 0, a = ri(18, 23), q = person({ k: pl.k, at: pl.id, h: newHouse(pl.k, st).id, st, f, role: r }, a); skillUp(q, r, a); q.cha = Math.max(q.cha, ri(8, 15)); }
 }
 export function newWorld(sd: number) {
   seed(sd); dist = null;
-  S = { v: 3, seed: sd, day: 0, me: -1, nid: 1, P: {}, H: [], O: [], L: [], wars: [], rl: [[0, 0, 0], [0, 0, 0], [0, 0, 0]], tre: [4000, 4000, 4500], D: null as any, log: [], ev: [], tour: [], hist: [], past: [] };
+  S = { v: 4, seed: sd, day: 0, me: -1, nid: 1, P: {}, H: [], O: [], L: [], wars: [], rl: [[0, 0, 0], [0, 0, 0], [0, 0, 0]], tre: [4000, 4000, 4500], D: null as any, log: [], ev: [], tour: [], hist: [], past: [] };
   S.L = PLACES.map((p, i) => ({ id: i, n: p.n, t: p.t, k: p.k, k0: p.k, x: p.x, y: p.y, pop: { city: 9000, town: 2600, castle: 700, abbey: 180, village: 420, port: 4200, mine: 600, fortress: 500 }[p.t] * (p.cap ? 2 : 1) * rf(0.8, 1.2) | 0, w: ri(45, 65), war: 0, pr: GOODS.map(() => rf(0.88, 1.14)) }));
   const add = (kind: string, p: number, who: number) => { const o: Office = { id: S.O.length, kind, p, k: S.L[p].k, who, since: -ri(2, 60) }; S.O.push(o); if (who >= 0) { S.P[who].off.push(o.id); S.P[who].pre += OFF[kind].pre; } return o; };
   for (const pl of S.L) {

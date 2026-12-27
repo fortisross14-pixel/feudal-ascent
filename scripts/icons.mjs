@@ -21,7 +21,7 @@ city:elven-castle town:village castle:castle abbey:church village:huts-village p
 # buildings
 market:shop tavern:beer-stein smithy:anvil workshop:hammer-nails tailor:sewing-needle hall:viking-longhouse bank:coins-pile guild:vertical-banner chapel:holy-symbol cathedral:viking-church library:bookshelf infirmary:hospital-cross barracks:barracks yard:wooden-fence stables:stable keep:stone-tower palace:indian-palace farm:barn mill:windmill docks:wooden-pier warehouse:wooden-crate adit:mine-wagon smelter:furnace manor:family-house lists:knight-banner house:house garden:fruit-tree well:well gate:medieval-gate
 # goods
-grain:grain-bundle wool:wool timber:log iron:metal-bar cloth:rolled-cloth tools:toolbox wine:grapes salt:salt-shaker fish:salmon books:book-pile spice:powder-bag herbs:herbs-bundle
+grain:grain-bundle wool:wool timber:log iron:metal-bar bricks:brick-pile planks:planks chair:wooden-chair lot:wooden-sign field:field shed:barn cloth:rolled-cloth tools:toolbox wine:grapes salt:salt-shaker fish:salmon books:book-pile spice:powder-bag herbs:herbs-bundle
 # rooms
 hearth:fireplace bed:bed nursery:baby-bottle kitchen:cauldron dining:knife-fork study:desk bench:park-bench shrine:shinto-shrine stable:horse-head training:target-dummy guard:guards jail:prisoner store:barrel herbgarden:sprout vault:locked-chest greathall:round-table guest:person-in-bed servants:broom tower:watchtower
 # gear slots

@@ -2,6 +2,7 @@
 import { DAYS, type Bld } from './defs.ts';
 import { chance, clamp, ri } from './rng.ts';
 import { JOB, LESSONS } from './defs.ts';
+import { routineJob } from './lots.ts';
 import { D, S, age, bldsOf, can, family, heal, homeHere, lastSeason, lesson, like, live, lodging, me, milestones, mySeason, nearBy, pay, residence, roll, roomLv, work, worldSeason, type Act, type R } from './game.ts';
 /** Hours a shift of work, a lesson, and the waking day. At DROP you fall asleep wherever you stand. */
 export const SHIFT = 5, LESSON = 3, WAKE = 6, DROP = 26;
@@ -61,11 +62,11 @@ export function bedActs(): Act[] {
 /** For anyone without a bed here. */
 export const roughActs = (): Act[] => [{ id: 'hay', n: 'Sleep in the hay', sub: 'Free, cold, and bad for you', ic: 'yard', run: () => sleep('rough') }];
 // ── letting time go by
-export const jobNow = () => { const r = S.D.routine, B = bldsOf(me().at); return r && B.includes(JOB[r.id]?.b) ? JOB[r.id] : null; };
+export const jobNow = () => { const r = S.D.routine; if (r?.t === 'own') return routineJob(r.id); const B = bldsOf(me().at); return r && B.includes(JOB[r.id]?.b) ? JOB[r.id] : null; };
 export const studyNow = () => { if (!S.D.study) return null; const [s, c, cap, h] = S.D.study.split('|'); return can(+c) && (h === '1' ? !!homeHere() : bldsOf(me().at).some(b => LESSONS[b]?.some(l => l[0] === s))) ? { s, c: +c, cap: +cap, home: h === '1' } : null; };
 /** One ordinary day, lived without you having to steer it. */
 export function autoDay(): R {
-  const d = S.D, j = jobNow(), l = studyNow(), f = d.fill ?? 'job'; let r: R; if (f === 'job' && j) r = work(j.id, 0, true); else if (f === 'study' && l) r = lesson(l.s as never, l.c, l.cap, l.home, true); else { heal(2.5); r = { t: 'A quiet day', i: 'bed', act: 'sit' }; }
+  const d = S.D, j = jobNow(), l = studyNow(), f = d.fill ?? 'job'; let r: R; if (f === 'job' && j) r = work(j.id, 0, true, j.own ? j : undefined); else if (f === 'study' && l) r = lesson(l.s as never, l.c, l.cap, l.home, true); else { heal(2.5); r = { t: 'A quiet day', i: 'bed', act: 'sit' }; }
   if (!homeHere()) pay(Math.min(1.5, Math.max(0, d.coin))); const sp = live(me().sp); if (sp && sp.at === me().at && residence()) { sp.love = clamp(sp.love + 0.8); like(sp, 0.4); } if (chance(0.5)) { const L = nearBy().filter(p => age(p) > 15); if (L.length) like(L[ri(0, L.length - 1)], ri(1, 3)); }
   d.need = [85, 78, clamp(d.need[2] + ((sp ? 70 : 52) - d.need[2]) * 0.4)]; night(myBed() ? 'bed' : 'camp'); return r;
 }

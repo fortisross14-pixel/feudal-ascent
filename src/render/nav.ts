@@ -1,6 +1,6 @@
 /** Where feet can go: a fine grid with path-finding, shared by streets, rooms and your own house. */
 export type V2 = [number, number];
-export interface Obb { x: number; z: number; w: number; d: number; r: number; soft?: 1 }
+export interface Obb { x: number; z: number; w: number; d: number; r: number; /** 1: may be walked over. 2: a lot, walked over and left in the light. */ soft?: 1 | 2 }
 export class Nav {
   b: Uint8Array; nx: number; nz: number; x0: number; z0: number; c: number; private g: Float64Array; private from: Int32Array; private seen: Uint32Array; private run = 0;
   constructor(x0: number, z0: number, x1: number, z1: number, c = 0.5) { this.x0 = x0; this.z0 = z0; this.c = c; this.nx = Math.ceil((x1 - x0) / c); this.nz = Math.ceil((z1 - z0) / c); const n = this.nx * this.nz; this.b = new Uint8Array(n); this.g = new Float64Array(n); this.from = new Int32Array(n); this.seen = new Uint32Array(n); }
