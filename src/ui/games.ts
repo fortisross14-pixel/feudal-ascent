@@ -1,7 +1,7 @@
 /** Fifteen trades, fifteen little games. Each is over in about ten seconds and comes back with 0 to 3. Higher jobs are quicker and fussier. */
 import type { Fam } from '../sim/defs.ts';
 import { snd } from '../audio.ts';
-import { h, wait } from './dom.ts';
+import { ease, h, wait } from './dom.ts';
 import { ICONS } from './icons.gen.ts';
 import { app, playBox } from './shell.ts';
 import { strokes } from './labour.ts';
@@ -83,13 +83,13 @@ export const GAMES = Object.keys(ALL).concat('smith') as Fam[];
 export interface Body { wind: (k: number) => void; hit: (ok: boolean, n: number) => void }
 /** Play one shift. First-timers read the rule and start when ready. */
 export async function shift(fam: Fam, L: number, name: string, fresh: boolean, body?: Body): Promise<number> {
-  const make = ALL[fam]; if (!make) return strokes(name, 'anvil', L, body); dress(); const p = make(L);
-  const cv = h('canvas', { width: W * 2, height: H * 2, 'aria-label': p.hint }) as unknown as HTMLCanvasElement, clock = h('i'), hint = h('p', p.hint), skip = h('button.btn.sm', { tap: () => { skipped = true; over = true; } }, 'Skip'), go = h('button.btn.a.start', { tap: () => { ready = true; go.remove(); } }, 'Start'), pan = h('div.mg', { 'data-g': fam }, h('div.mgh', h('b', name), hint, skip), h('span.bar', clock), h('div.mgc', cv, fresh ? go : null)); let over = false, skipped = false, ready = !fresh, good = 0;
+  const make = ALL[fam]; if (!make) return strokes(name, 'anvil', L, body); dress(); const easy = ease.easy, p = make(easy ? 1 : L);
+  const cv = h('canvas', { width: W * 2, height: H * 2, 'aria-label': p.hint }) as unknown as HTMLCanvasElement, clock = h('i'), hint = h('p', p.hint), skip = h('button.btn.sm', { tap: () => { if (easy && r.t > 0) over = true; else { skipped = true; over = true; } } }, easy ? 'Done' : 'Skip'), go = h('button.btn.a.start', { tap: () => { ready = true; go.remove(); } }, 'Start'), pan = h('div.mg', { 'data-g': fam }, h('div.mgh', h('b', name), hint, skip), h('span.bar', clock), h('div.mgc', cv, fresh ? go : null)); let over = false, skipped = false, ready = !fresh, good = 0;
   playBox().append(pan); app.ui.classList.add('quiet'); const inset = app.stage.inset.b; app.stage.inset.b = Math.min(pan.offsetHeight + 20, innerHeight * 0.62); const c = cv.getContext('2d')!;
   const r: Run = { L, t: 0, left: p.secs, ok(n) { good++; if (n) snd.play(n); else snd.play('work'); if (good % 2) body?.hit(true, Math.min(3, 1 + (good >> 2))); }, no() { snd.play('no'); cv.classList.remove('bad'); void cv.offsetWidth; cv.classList.add('bad'); }, end() { over = true; } };
   const P = (e: PointerEvent): [number, number] => { const b = cv.getBoundingClientRect(); return [((e.clientX - b.left) / b.width) * W, ((e.clientY - b.top) / b.height) * H]; };
   cv.addEventListener('pointerdown', e => { if (!ready || over) return; try { cv.setPointerCapture(e.pointerId); } catch { /* a lost finger is no harm */ } p.down?.(r, ...P(e)); }); cv.addEventListener('pointermove', e => { if (ready && !over) p.move?.(r, ...P(e)); }); const up = () => { if (ready && !over) p.up?.(r); }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-  let last = performance.now(); if (!fresh) await wait(120); while (!over && pan.isConnected) { const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now; if (ready) { r.t += dt; r.left -= dt; p.tick?.(r, dt); if (r.left <= 0) over = true; } clock.style.width = `${Math.max(0, r.left / p.secs) * 100}%`; c.setTransform(2, 0, 0, 2, 0, 0); c.clearRect(0, 0, W, H); c.fillStyle = BED; c.fillRect(0, 0, W, H); p.draw(c, r); await new Promise(requestAnimationFrame); }
-  const n = skipped ? 1 : Math.max(0, Math.min(3, p.score())); if (!skipped && pan.isConnected) { pan.append(h('div.mgr' + (n > 1 ? '.good' : n ? '' : '.bad'), h('span', '★'.repeat(n) + '☆'.repeat(3 - n)), ['Not your day', 'It will do', 'Well done', 'Perfect'][n])); snd.play(n > 1 ? 'good' : n ? 'coin' : 'bad'); await wait(900); }
+  let last = performance.now(); if (!fresh) await wait(120); while (!over && pan.isConnected) { const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000) * (easy ? 0.45 : 1); last = now; if (ready) { r.t += dt; if (!easy) r.left -= dt; p.tick?.(r, dt); if (r.left <= 0) over = true; } clock.style.width = `${Math.max(0, r.left / p.secs) * 100}%`; c.setTransform(2, 0, 0, 2, 0, 0); c.clearRect(0, 0, W, H); c.fillStyle = BED; c.fillRect(0, 0, W, H); p.draw(c, r); await new Promise(requestAnimationFrame); }
+  const n = skipped ? 1 : Math.max(easy ? 1 : 0, Math.min(3, p.score())); if (!skipped && pan.isConnected) { pan.append(h('div.mgr' + (n > 1 ? '.good' : n ? '' : '.bad'), h('span', '★'.repeat(n) + '☆'.repeat(3 - n)), ['Not your day', 'It will do', 'Well done', 'Perfect'][n])); snd.play(n > 1 ? 'good' : n ? 'coin' : 'bad'); await wait(900); }
   pan.remove(); app.stage.inset.b = inset; app.ui.classList.remove('quiet'); return n;
 }

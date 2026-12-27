@@ -2,6 +2,8 @@
 let s = 1;
 export const seed = (n: number) => { s = n >>> 0 || 1; };
 export const seedNow = () => s;
+/** Roll some dice that belong to one thing only: the same number always gives the same rolls, and the story's own stream does not move. */
+export function apart<T>(n: number, f: () => T): T { const was = s; seed(Math.imul(n ^ 0x5bd1e995, 0x9e3779b1)); rnd(); try { return f(); } finally { s = was; } }
 export function rnd(): number { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
 export const rf = (a: number, b: number) => a + rnd() * (b - a);
 export const ri = (a: number, b: number) => Math.floor(rf(a, b + 1));

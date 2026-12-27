@@ -1,6 +1,6 @@
 /** Things that happen to you, each a short card with a choice. */
 import { BZ, GOODS, JOB, KINGDOMS, OFF, RANKS, SI, SK, SKILLS, TRACKS, type Skill, type Track } from './defs.ts';
-import { chance, clamp, pick, rf, ri } from './rng.ts';
+import { apart, chance, clamp, pick, rf, ri } from './rng.ts';
 import { D, S, SE, age, asFighter, base, campaign, capGoods, capJail, charm, die, duelWith, earn, eligible, fame, family, fmt, full, GOALS, given, heal, heir, here, houseRank, install, kin, kingOf, learn, like, live, load_, legit, lordOf, me, mine, myDeath, offName, pay, people, residence, roomLv, rung, say, seek, seekBlock, seekGoal, skill, succeed, suitors, sway, talkScene, titled, topOff, vacate, wed, wedding, person, nearBy, ventures, tourHere, PLACE_KIN, placeKin, myArmy, theirArmy, matchGoal, bump, can, brawler, odds, rogue, trust, type Ev, type Person, type R } from './game.ts';
 import { fighter, newDuel } from './fights.ts';
 export interface Pick { n: string; sub?: string; ic?: string; run: () => R | void; no?: string }
@@ -55,7 +55,9 @@ const E: Record<string, F> = {
 };
 const rankIx = (v: number) => (v < 8 ? 0 : v < 25 ? 1 : v < 42 ? 2 : v < 60 ? 3 : v < 76 ? 4 : v < 92 ? 5 : 6);
 const levyMen = () => me().off.reduce((a, i) => a + OFF[S.O[i].kind].men, 0);
+/** Each happening gets its own dice when it first comes up, so looking away and back cannot change it. */
+const mark = (e: Ev) => { let n = S.day * 131 + S.me; for (const c of e.id + JSON.stringify(e.a ?? 0)) n = (Math.imul(n, 31) + c.charCodeAt(0)) | 0; return n >>> 0; };
 /** Next card, dropping any that no longer make sense. The event leaves the queue only when it is answered. */
-export function nextCard(): { card: Card; ev: Ev } | null { while (S.ev.length) { const i = Math.max(0, S.ev.findIndex(e => e.id === 'death')), ev = S.ev[i], c = E[ev.id]?.(ev.a); if (c) return { card: c, ev }; S.ev.splice(i, 1); } return null; }
+export function nextCard(): { card: Card; ev: Ev } | null { while (S.ev.length) { const i = Math.max(0, S.ev.findIndex(e => e.id === 'death')), ev = S.ev[i], c = apart((ev.r ??= mark(ev)), () => E[ev.id]?.(ev.a)); if (c) return { card: c, ev }; S.ev.splice(i, 1); } return null; }
 export const answer = (ev: Ev, p: Pick): R => { S.ev = S.ev.filter(e => e !== ev); return p.run() ?? {}; };
 export const CARDS = E;

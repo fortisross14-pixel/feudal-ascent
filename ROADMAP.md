@@ -1,0 +1,14 @@
+# Plan, from the release audit
+
+Each release is built, tested, and published on its own. Lives from every earlier version keep working.
+
+| Release | What it brings |
+|---|---|
+| **3.0 Safe and comfortable** | Saves that check themselves, keep a second copy and can be kept as a file. Two open windows cannot overwrite each other. Choices no longer change if you look away and come back. Bigger text, stronger contrast, less movement, work games without a clock, separate sound sliders, larger buttons, families remembered after they end. |
+| **3.1 The first hour** | A Today page and a journal, projects you choose for yourself, a welcome back, a mentor for every beginning, small things to rent early (a stall, a bench, a patch), routine or hands-on work, special commissions. |
+| **3.2 People and stories** | Stories in several steps, people who remember what you did, contacts and where they are, scenes with friends and loves, a calendar of fairs, feasts and hard winters. |
+| **3.3 Trades and the world** | Making goods in steps, techniques to choose as skills grow, something special in every town, places to discover on the roads, better map and travel, staff and the aim of a business. |
+| **3.4 Legacy and the look** | Decisions of office, plans before battle, an inheritance plan, names the family is remembered by, heirlooms, work yards that visibly grow, automatic checks before every publish. |
+
+Left out on purpose: app stores, prices and trailers. They are not about the game itself.
+Needs people, not code: play-tests with strangers, and a listen on a real tablet.

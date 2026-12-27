@@ -46,7 +46,7 @@ export class Stage {
       }` })); this.sky.frustumCulled = false; this.sky.renderOrder = -5; this.scene.add(this.sky);
     const n = 700, fp = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) fp[i] = Math.random(); const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.BufferAttribute(fp, 3));
     this.flakes = new THREE.Points(fg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT: U.uT, uL: { value: new THREE.Vector3() }, uR: { value: 40 }, uA: { value: 0 }, uP: { value: 1 }, uC: { value: C(0xffffff) } }, vertexShader: 'uniform float uT,uR,uP; uniform vec3 uL; varying float vA; void main(){ vec3 p = position; float k = fract(p.x*17.3); p.y = fract(p.y - uT*(.05+k*.04)); p.x = fract(p.x + sin(uT*.4+k*20.)*.01 + uT*.008); vec3 w = uL + (p-vec3(.5,0.,.5))*vec3(uR*2.,uR,uR*2.); vec4 v = viewMatrix*vec4(w,1.); gl_Position = projectionMatrix*v; gl_PointSize = uP*(110.+k*120.)/-v.z; vA = smoothstep(0.,.1,p.y)*smoothstep(1.,.8,p.y); }', fragmentShader: 'uniform float uA; uniform vec3 uC; varying float vA; void main(){ float d = length(gl_PointCoord-.5); gl_FragColor = vec4(uC, smoothstep(.5,.1,d)*uA*vA); }' })); this.flakes.frustumCulled = false; this.flakes.visible = false; this.scene.add(this.flakes);
-    canvas.addEventListener('webglcontextlost', e => e.preventDefault()); canvas.addEventListener('webglcontextrestored', () => location.reload()); this.setQuality(2); this.input(canvas);
+    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.onLost(); }); canvas.addEventListener('webglcontextrestored', () => location.reload()); this.setQuality(2); this.input(canvas);
   }
   setQuality(q: number) { this.quality = q; this.r.setPixelRatio(Math.min(devicePixelRatio || 1, [1, 1.5, 2][q])); const z = [1024, 1536, 2048][q]; if (this.sun.shadow.mapSize.x !== z) { this.sun.shadow.mapSize.set(z, z); this.sun.shadow.map?.dispose(); (this.sun.shadow as any).map = null; } this.ft = []; this.grace = 2.5; this.resize(); this.onQuality(q); }
   resize() { this.w = innerWidth; this.h = innerHeight; this.r.setSize(this.w, this.h, false); this.cam.aspect = this.w / this.h; this.cam.updateProjectionMatrix(); }
@@ -58,6 +58,11 @@ export class Stage {
   near: number | null = null;
   /** Move the camera's subject; the player can always pull it back. */
   focus(x: number, z: number, dist?: number, y = 0) { this.goal.x = x; this.goal.z = z; this.goal.y = y; if (dist) this.goal.dist = dist; this.vel.x = this.vel.z = 0; }
+  /** Put the view back behind you, as it was when you walked in. */
+  centre() { const v = this.view; if (!v) return; const d = Math.PI * 2; this.yaw = v.cam.yaw + ((((this.yaw - v.cam.yaw + Math.PI) % d) + d) % d) - Math.PI; Object.assign(this.goal, { yaw: v.cam.yaw, pitch: v.cam.pitch, dist: Math.min(v.lim.max, v.cam.dist * (this.h > this.w ? 1.28 : 1)), rate: 5 }); }
+  /** True once the player has turned or zoomed far from there. */
+  astray() { const v = this.view; if (!v?.you || v.free === false || this.near) return false; const c = v.cam, a = Math.abs(Math.sin((this.goal.yaw - c.yaw) / 2)) * 2, q = this.goal.dist / c.dist; return a > 0.5 || q > 1.75 || q < 0.5; }
+  onLost: () => void = () => {};
   private applyMood(dt: number) {
     if (this.tod !== this.todGo) { const s = Math.sign(this.todGo - this.tod); this.tod += s * dt * this.todRate; if (s > 0 ? this.tod >= this.todGo : this.tod <= this.todGo) this.tod = this.todGo; } const f = ((this.tod % 1) + 1) % 1, day = DAY[this.season], k = [day, DUSK, NIGHT, NIGHT, DUSK, day], q = f * 5, i = Math.min(4, Math.floor(q)), ss = (x: number) => x * x * (3 - 2 * x); mix(now, k[i], k[i + 1], ss(q - i));
     const nt = Math.max(0, Math.min(1, 1 - Math.abs(f - 0.5) * 4.2 + 0.6)); U.uNight.value = f === 0 ? 0 : nt; const sn = this.season === 3 ? 0.9 : 0; this.snow += (sn - this.snow) * Math.min(1, dt * 2); U.uSnow.value = this.view?.indoor ? 0 : this.snow * (this.view?.snow ?? 1);
@@ -67,7 +72,7 @@ export class Stage {
     this.flakes.visible = this.season === 3 && !this.view?.indoor && !!this.view && this.view.sh < 80; if (this.flakes.visible) { const u = (this.flakes.material as THREE.ShaderMaterial).uniforms; u.uA.value = this.snow * 0.8; u.uL.value.copy(this.look); u.uR.value = this.dist * 0.7; u.uP.value = this.r.getPixelRatio(); }
   }
   step(dt: number) {
-    this.t += dt; U.uT.value = this.t; const g = this.goal, v = this.view, k = 1 - Math.exp(-dt * g.rate); if (!v) return;
+    this.t += dt; U.uT.value = this.t; const g = this.goal, v = this.view, k = this.still ? 1 : 1 - Math.exp(-dt * g.rate); if (!v) return; if (this.still) this.shake = 0;
     if (this.vel.x || this.vel.z) { g.x += this.vel.x * dt; g.z += this.vel.z * dt; const q = Math.exp(-dt * 5); this.vel.x *= q; this.vel.z *= q; if (Math.hypot(this.vel.x, this.vel.z) < 0.05) this.vel.x = this.vel.z = 0; }
     if (this.lead && v.you) { this.leadT -= dt; if (this.leadT <= 0) { this.leadT = 0.09; v.lead?.(this.ray(this.lead.x, this.lead.y)); } }
     const L = v.lim; if (v.you) { g.x = v.you.x; g.z = v.you.z; g.y = v.cam.y ?? 0; } g.x = Math.max(L.x0 ?? -L.x, Math.min(L.x, g.x)); if (v.you) { const e = g.dist * Math.tan((this.cam.fov * Math.PI) / 360) * this.cam.aspect * 0.55; g.x = Math.max(v.you.x - e, Math.min(v.you.x + e, g.x)); } g.z = Math.max(L.z0 ?? -L.z, Math.min(L.z, g.z)); if (v.you) g.z += this.cam.aspect > 1 ? (v.lift ?? 0) : v.lift ? (this.w < 600 ? -2 : -0.6) : 0; g.dist = Math.max(L.min, Math.min(L.max, g.dist)); const gd = this.near && v.you ? this.near : g.dist; if (this.near && v.you) { g.x = v.you.x; g.z = v.you.z + this.near * 0.07; g.y = 0.5; } g.pitch = Math.max(L.pmin ?? 0.35, Math.min(L.pmax ?? 1.25, g.pitch));

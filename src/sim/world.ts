@@ -30,7 +30,7 @@ export interface Dyn {
   /** Land, building materials (timber, stone, iron), and sets for rooms and trades. */ lots?: Lot[]; mat?: [number, number, number]; kits?: Record<string, number>;
 }
 export interface Log { s: number; t: string; i: string; big?: 1; me?: 1; k?: number }
-export interface Ev { id: string; a?: any }
+export interface Ev { id: string; a?: any; /** Its own dice, thrown once. */ r?: number }
 export interface State { v: number; seed: number; day: number; me: number; nid: number; P: Record<number, Person>; H: House[]; O: Office[]; L: Place[]; wars: War[]; rl: number[][]; tre: number[]; D: Dyn; log: Log[]; ev: Ev[]; tour: { p: number; s: number; t: number }[]; over?: 1; hist: { s: number; w: number; p: number }[]; past: number[] }
 export let S: State;
 export const load = (s: State) => { S = s; seed(s.seed); dist = null; if (s.v < 2) older(s); if (s.v < 3) grown(s); if (s.v < 4) landed(s); };

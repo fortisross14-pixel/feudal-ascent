@@ -1,6 +1,6 @@
 /** Small jobs people in the street need doing. You find them by walking about and looking for the mark. */
 import { GOODS, GP, PLACES, SI, SK, type Skill } from './defs.ts';
-import { chance, clamp, pick, ri } from './rng.ts';
+import { apart, chance, clamp, pick, ri } from './rng.ts';
 import { spend, trust, D, S, SE, age, asFighter, base, can, duelWith, earn, fame, full, heal, here, learn, like, live, me, mine, people, roadLen, say, skill, sway, talkScene, titled, topOff, type Errand, type Person, type R } from './game.ts';
 import { fighter, newDuel } from './fights.ts';
 const RUFF = -1; void RUFF;
@@ -8,8 +8,11 @@ export const EK: Record<Errand['k'], { n: string; i: string; s: Skill }> = { let
 export const mineE = () => (D().errs ??= []);
 /** Who wants something in a place. Each place keeps its own list for some days, so what the map shows is still there when you arrive. */
 export function offers(p = me().at): Errand[] {
-  const d = D(), B = (d.board ??= {}), o = B[p], T = S.L[p].t, L: Errand[] = [], ok = (e: Errand) => live(e.by)?.at === p && !(e.to && ['letter', 'talk'].includes(e.k) && live(e.to)?.at !== p);
-  if (o && S.day - o.d < (o.l.length ? 6 : 2)) { if (!o.l.every(ok)) o.l = o.l.filter(ok); return o.l; }
+  const d = D(), B = (d.board ??= {}), o = B[p], ok = (e: Errand) => live(e.by)?.at === p && !(e.to && ['letter', 'talk'].includes(e.k) && live(e.to)?.at !== p);
+  if (o && S.day - o.d < (o.l.length ? 6 : 2)) { if (!o.l.every(ok)) o.l = o.l.filter(ok); return o.l; } return apart(p * 7919 + S.day * 104729 + S.D.h, () => post(p, ok));
+}
+function post(p: number, ok: (e: Errand) => boolean): Errand[] {
+  const d = D(), B = (d.board ??= {}), T = S.L[p].t, L: Errand[] = []; void ok;
   const folk = people().filter(x => x.at === p && x.id !== S.me && !d.caps.some(c => c.id === x.id) && age(x) > 15 && age(x) < 80 && !mine(x) && x.id !== me().sp && !mineE().some(e => e.by === x.id)), hens = !['fortress'].includes(T), id = () => 1 + Math.max(0, ...L.map(e => e.id), ...mineE().map(e => e.id), ...Object.values(B).flatMap(q => q.l.map(e => e.id))), used = new Set<Errand['k']>(mineE().map(e => e.k)), w = 0.8 + S.L[p].w / 250, n = d.tut !== undefined && p === me().at ? 3 : [0, 1, 1, 2, 2, 3][ri(0, 5)];
   for (const x of [...folk].sort((a, b) => b.rel - a.rel + (hashy(b) - hashy(a)) * 40).slice(0, n)) { const others = folk.filter(q => q !== x), near = S.L.filter(l => l.id !== p && roadLen(p, l.id) < 32), ks = (['letter', 'bring', 'lost', 'hens', 'talk', 'afar', 'brawl'] as Errand['k'][]).filter(k => !used.has(k) && !(k === 'hens' && !hens) && !(['letter', 'talk'].includes(k) && !others.length) && !(k === 'afar' && !near.length) && !(k === 'bring' && !['city', 'town', 'village', 'port'].includes(T))); if (!ks.length) break;
     const k = !d.stat.errand && !L.length ? (['lost', 'letter', 'hens'] as Errand['k'][]).find(q => ks.includes(q)) ?? ks[0] : pick(ks), e: Errand = { id: id(), k, by: x.id, p, coin: 0, till: SE() + 2 }; used.add(k); const m = (x.st ? 1.7 : 1) * w;
