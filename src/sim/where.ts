@@ -30,7 +30,7 @@ export function whereIs(p: Person): string {
   if (post && isOpen(post, t)) return post; if (waiting.v.has(p.id) && !own) return 'street'; if (q === 4) return r < 0.07 && age(p) > 20 ? inn : home;
   if (age(p) < 14) return q < 3 && age(p) > 4 && r < 0.62 ? 'street' : home; if (q === 3) return r < 0.34 && age(p) > 16 ? inn : r < 0.5 ? 'street' : home;
   const work = B.filter(b => (KEEP[b] ?? []).includes(p.role) && isOpen(b, t)), noble = p.st === 2 && B.includes('court'); if (own) return r < 0.5 ? 'home' : 'street'; if (noble) return r < 0.55 ? 'court' : r < 0.85 ? 'street' : home;
-  if (work.length && r < 0.36) return work[Math.floor(r2 * work.length)]; if (r < 0.8) return 'street'; if (r < 0.88 && q > 0) return inn; if (r < 0.93) { const c = B.find(b => b === 'chapel' || b === 'cathedral'); if (c) return c; } return r < 0.96 && B.includes('market') ? 'market' : home;
+  if (work.length && r < 0.36) return work[Math.floor(r2 * work.length)]; if (r < 0.8) return 'street'; if (r < 0.89) return q > 0 || r < 0.84 ? inn : home; if (r < 0.93) { const c = B.find(b => b === 'chapel' || b === 'cathedral'); if (c) return c; } return r < 0.96 && B.includes('market') ? 'market' : home;
 }
 /** Everybody in one house or in the street, right now. */
 export const inside = (id: string, at = me().at) => people().filter(p => p.at === at && p.id !== S.me && !S.D.caps.some(c => c.id === p.id) && whereIs(p) === id);
