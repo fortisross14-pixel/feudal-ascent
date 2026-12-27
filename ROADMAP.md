@@ -9,6 +9,7 @@ Each release is built, tested, and published on its own. Lives from every earlie
 | **3.2 People and stories** | Stories in several steps, people who remember what you did, contacts and where they are, scenes with friends and loves, a calendar of fairs, feasts and hard winters. |
 | **3.3 Trades and the world** | Making goods in steps, techniques to choose as skills grow, something special in every town, places to discover on the roads, better map and travel, staff and the aim of a business. |
 | **3.4 Legacy and the look** | Decisions of office, plans before battle, an inheritance plan, names the family is remembered by, heirlooms, work yards that visibly grow, automatic checks before every publish. |
+| **3.5 Shops** | New clothes compared with what you wear, and a question before all of something is bought or sold. |
 
 Left out on purpose: app stores, prices and trailers. They are not about the game itself.
 Needs people, not code: play-tests with strangers, and a listen on a real tablet.
