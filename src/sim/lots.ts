@@ -55,7 +55,7 @@ export const stockM = (): Mats => (S.D.mat ??= [0, 0, 0]);
 export const short = (m: Mats): Mats => m.map((v, i) => Math.max(0, Math.ceil(v - stockM()[i]))) as Mats;
 export const matCost = (m: Mats, pl: Place = here()) => Math.ceil(m.reduce((a, v, i) => a + v * matPrice(i, pl), 0));
 export const hasMats = (m: Mats) => short(m).every(v => !v);
-export function buyMats(m: Mats): R { const c = matCost(m); if (!can(c)) return { t: `Needs ${fmt(c)} crowns`, bad: 1 }; pay(c); const s = stockM(); m.forEach((v, i) => (s[i] += v)); return { t: 'On your cart', i: 'timber' }; }
+export function buyMats(m: Mats): R { const c = matCost(m); if (!can(c)) return { t: `Needs ${fmt(c)} crowns`, bad: 1 }; pay(c); const s = stockM(); m.forEach((v, i) => (s[i] += v)); return { t: 'On your cart', i: 'planks' }; }
 const use = (m: Mats) => { const s = stockM(); m.forEach((v, i) => (s[i] = Math.max(0, s[i] - v))); };
 export const matText = (m: Mats) => m.map((v, i) => (v ? `${v} ${MATN[i].toLowerCase()}` : '')).filter(Boolean).join(', ');
 // ── sets: tools of a trade and furniture for a room, sold only in cities
@@ -128,5 +128,5 @@ export function settleOld() {
   D.lots = []; D.mat = [0, 0, 0]; D.kits = {}; for (const h of [...D.homes].sort((a, b) => b.plot - a.plot)) { const l = take(h.p, AREAS[h.plot]); if (l) stand(l, room(l, AREAS[h.plot]), h); }
   const TO: Record<string, [string, number]> = { land: ['field', 220], shop: ['stall', 380], forge: ['forge', 620], tavern: ['ale', 1200] }; for (const b of [...D.biz]) { const t = TO[b.k]; if (!t) continue; D.biz.splice(D.biz.indexOf(b), 1); const l = take(b.p, 1), k = t[0] === 'field' && S.L[b.p].t === 'city' ? 'stall' : t[0]; if (l) l.a[room(l, 1)] = { k, lv: clamp(b.lv + (b.k === 'tavern' ? 1 : 0), 1, 4), w: b.m, last: b.last }; else D.coin += Math.round(t[1] * (0.6 + 0.25 * b.lv)); }
 }
-export const matAct = (b: Bld): Act[] => (matSeller() === b ? [{ id: 'mats', n: 'Building materials', sub: 'Timber, stone and iron fittings', ic: 'timber', grp: 'Buy', run: () => ({ go: 'mats' }) }] : []);
-export const kitAct = (b: Bld): Act[] => (b === 'furnisher' ? [{ id: 'kits', n: 'Furniture for a room', sub: 'Everything a room needs, brought to your house', ic: 'bed', grp: 'Buy', hot: 1, run: () => ({ go: 'kits:r' }) }] : b === 'outfitter' ? [{ id: 'kits', n: 'Tools to start a trade', sub: 'One set starts one yard on your own land', ic: 'workshop', grp: 'Buy', hot: 1, run: () => ({ go: 'kits:w' }) }] : []);
+export const matAct = (b: Bld): Act[] => (matSeller() === b ? [{ id: 'mats', n: 'Building materials', sub: 'Timber, stone and iron fittings', ic: 'planks', grp: 'Buy', run: () => ({ go: 'mats' }) }] : []);
+export const kitAct = (b: Bld): Act[] => (b === 'furnisher' ? [{ id: 'kits', n: 'Furniture for a room', sub: 'Everything a room needs, brought to your house', ic: 'chair', grp: 'Buy', run: () => ({ go: 'kits:r' }) }] : b === 'outfitter' ? [{ id: 'kits', n: 'Tools to start a trade', sub: 'One set starts one yard on your own land', ic: 'tools', grp: 'Buy', run: () => ({ go: 'kits:w' }) }] : []);
