@@ -1,5 +1,7 @@
 /** Land of your own. Every place has a few lots; a lot holds two or three areas; an area holds a house or a yard you work, or hire somebody to work. */
 import { festDay } from './calendar.ts';
+import { stocked } from './craft.ts';
+import { tk, tless } from './tech.ts';
 import { FAMS, JOB, PLACES, PLOTS, RANKS, RM, ROOMS, SK, rankOf, type Bld, type Job, type PType } from './defs.ts';
 import { clamp } from './rng.ts';
 import { S, age, base, bldsOf, bump, can, earn, fame, fit, fmt, here, homeHere, jobPay, jobSkill, kin, learn, like, live, me, mine, nearBy, pay, people, postOf, residence, roadH, say, topOff, trust, work, type Act, type Area, type Home, type Lot, type Person, type Place, type R } from './game.ts';
@@ -68,7 +70,7 @@ export const rents = () => leases().reduce((a, l) => a + l.r!, 0);
 export const landSig = (p: number) => lotsIn(p).map(l => l.n + (l.r ? 'r' : ':') + l.a.map(a => (!a ? '-' : a.k === 'house' ? 'h' + (houseOn(l)?.plot ?? 0) : a.k)).join()).join('|') + (p === S.P[S.me]?.at && festDay() ? '!f' : '');
 // ── materials: every place sells them, each cheaper where it comes from
 const near1 = (t: PType): Mats => (({ village: [0.75, 1, 1.1], abbey: [0.85, 0.9, 1.1], mine: [1.1, 0.6, 0.6], castle: [1, 0.8, 1], fortress: [1.1, 0.75, 0.9], city: [1.25, 1.2, 1.1], port: [1, 1.1, 0.9], town: [1, 1, 1] }) as Record<PType, Mats>)[t];
-export const matPrice = (i: number, pl: Place = here()) => Math.round(MATP[i] * near1(pl.t)[i] * 10) / 10;
+export const matPrice = (i: number, pl: Place = here()) => Math.round(MATP[i] * near1(pl.t)[i] * tless('mats') * 10) / 10;
 export const matSeller = (p = me().at): Bld => (['workshop', 'market', 'smithy', 'farm'] as Bld[]).find(b => bldsOf(p).includes(b)) ?? 'tavern';
 export const stockM = (): Mats => (S.D.mat ??= [0, 0, 0]);
 export const short = (m: Mats): Mats => m.map((v, i) => Math.max(0, Math.ceil(v - stockM()[i]))) as Mats;
@@ -130,17 +132,29 @@ export const routineJob = (id: string): Job | null => { const [n, i] = id.split(
 export const workerOf = (a: Area) => (a.w >= 0 ? live(a.w) : undefined);
 export const postAt = (p: Person) => { for (const y of allYards()) if (y.a.w === p.id && y.l.p === p.at) return y; return undefined; };
 /** What a season brings you once they have been paid. Family works for the family. */
-export const handInc = (l: Lot, i: number, p = workerOf(l.a[i]!)) => { if (!p) return 0; const v = ownPay(l, i, l.a[i]!.lv, p) * 0.8 * 7 * (S.L[l.p].war > S.day / 7 ? 0.55 : 1); return v * (mine(p) || p.id === me().sp ? 1 : 1 - WAGE); };
+export const handInc = (l: Lot, i: number, p = workerOf(l.a[i]!), foc = l.a[i]!.foc) => { if (!p) return 0; const q = handSum(l, i, p, foc); return q.net; };
+/** Ways to run a yard that somebody else works. */
+export const FOCUS = { '': { n: 'Steady', d: 'A fair day, every day', i: 'hourglass' }, push: { n: 'More, faster', d: 'A fifth more coin. They trust you a little less each season', i: 'up' }, fine: { n: 'Better work', d: 'A tenth less now, but customers come back and pay more', i: 'star' }, train: { n: 'Learn the trade', d: 'Less coin, but they get better three times as fast', i: 'scholarship' }, store: { n: 'Fill my store', d: 'No coin. You get the goods, to sell or work further', i: 'bag' } } as const;
+export type Focus = keyof typeof FOCUS;
+const FM: Record<string, number> = { push: 1.2, fine: 0.9, train: 0.82, store: 1 };
+/** Where a season's money goes: what comes in, tools and repairs, wages, whoever runs it for you, and what is left. */
+export function handSum(l: Lot, i: number, p: Person, foc = l.a[i]!.foc) { const a = l.a[i]!, inn = ownPay(l, i, a.lv, p) * 7 * (S.L[l.p].war > S.day / 7 ? 0.55 : 1) * (FM[foc ?? ''] ?? 1) * (1 + (a.cus ?? 0) / 400) * tk('hand'), keep = inn * 0.2, wage = mine(p) || p.id === me().sp ? 0 : (inn - keep) * WAGE, run = steward(l.p) ? (inn - keep - wage) * 0.1 : 0; return { inn, keep, wage, run, net: inn - keep - wage - run }; }
+/** Somebody you trust, who runs everything you own in one place: finds new hands, keeps customers, settles trouble. */
+export const steward = (at: number) => { const p = live(S.D.stew?.[at] ?? -1); return p && p.at === at ? p : undefined; };
+export const stewNo = (p: Person) => ((p.tru ?? 0) < 35 && !kin(p) ? 'Needs more trust' : base(p, 'admin') < 12 && base(p, 'commerce') < 12 ? 'Cannot keep books' : '');
+export const stewards = (at = me().at) => nearBy().filter(p => p.at === at && age(p) > 19 && age(p) < 70 && p.st < 2 && !topOff(p) && !postAt(p) && !p.tr && p.id !== S.me).map(p => ({ p, no: stewNo(p) })).sort((a, b) => +!!a.no - +!!b.no || (b.p.tru ?? 0) - (a.p.tru ?? 0));
+export function setSteward(p: Person): R { (S.D.stew ??= {})[p.at] = p.id; p.hired = 1; trust(p, 8); like(p, 5); bump('steward'); return { t: `${p.n} takes the keys`, i: 'key', go: 'crew' }; }
+export const endSteward = (at: number): R => { const p = steward(at); delete S.D.stew![at]; if (p && !kin(p)) like(p, -8); return { t: p ? `${p.n} hands back the keys` : 'Nobody runs it now', i: 'key', go: 'crew' }; };
 export const hands = (l: Lot) => nearBy().filter(p => l.p === p.at && age(p) >= 16 && age(p) < 68 && !topOff(p) && p.st < 2 && !postAt(p) && !postOf(p) && !p.tr && !(p.id === me().sp && residence()?.p !== l.p) && !S.D.biz.some(b => b.m === p.id));
 export const handNo = (p: Person) => (kin(p) || p.id === me().sp || (p.tru ?? 0) >= 8 ? '' : 'Does not trust you yet. Talk business with them');
 export function hire(l: Lot, i: number, p: Person): R { const no = handNo(p); if (no) return { t: no, bad: 1 }; const a = l.a[i]!; a.w = p.id; p.hired = 1; like(p, 6); trust(p, 6); bump('hands'); return { t: `${p.n} starts at once`, i: 'handshake', go: 'crew' }; }
 export const letGo = (l: Lot, i: number): R => { const p = workerOf(l.a[i]!); l.a[i]!.w = -1; if (p && !kin(p)) like(p, -6); return { t: p ? `${p.n} packs up` : 'Nobody works here now', i: 'check', go: 'crew' }; };
-export const yardInc = () => allYards().reduce((a, y) => a + handInc(y.l, y.i), 0);
+export const yardInc = () => allYards().reduce((a, y) => a + (y.a.foc === 'store' ? 0 : handInc(y.l, y.i)), 0);
 export const landWorth = () => lots().reduce((a, l) => a + lotSale(l) + yards(l).reduce((q, y) => q + (l.r ? 0.3 : 1) * WK[y.a.k].price * [0, 1, 2.4, 6, 16][y.a.lv], 0), 0);
 /** Once a season: count what came in, let people learn, and see who has gone. */
-export function landSeason() { for (const { l, i, a } of allYards()) { const p = live(a.w); if (a.w >= 0 && (!p || p.at !== l.p || topOff(p))) { if (p) say(`${p.n} leaves your ${WK[a.k].n.toLowerCase()} at ${S.L[l.p].n}.`, 'warning', { me: 1 }); a.w = -1; } a.last = Math.round(handInc(l, i)); if (p && a.w >= 0) { const j = ownJob(l, i); learn(p, j.s, base(p, j.s), 12); if (!kin(p)) trust(p, 1); } } }
+export function landSeason() { for (const { l, i, a } of allYards()) { const p = live(a.w); if (a.w >= 0 && (!p || p.at !== l.p || topOff(p))) { if (p) say(`${p.n} leaves your ${WK[a.k].n.toLowerCase()} at ${S.L[l.p].n}.`, 'warning', { me: 1 }); a.w = -1; if (steward(l.p)) { const q = hands(l).filter(x => l.p === x.at).sort((x, y) => handInc(l, i, y) - handInc(l, i, x))[0]; if (q) { a.w = q.id; q.hired = 1; say(`${steward(l.p)!.n} finds ${q.n} to take over.`, 'handshake', { me: 1 }); } } } const c_ = handInc(l, i); if (a.foc === 'store' && live(a.w)) { stocked(l, i, c_); a.last = 0; } else a.last = Math.round(c_); a.cus = clamp((a.cus ?? 0) + (a.foc === 'fine' ? 12 : a.foc === 'push' ? -6 : 0) + (steward(l.p) ? 4 : 0) - (a.w < 0 ? 3 : 0)); if (p && a.w >= 0) { const j = ownJob(l, i); learn(p, j.s, base(p, j.s), a.foc === 'train' ? 36 : 12); if (!kin(p)) trust(p, a.foc === 'push' ? -3 : 1); if (a.foc === 'push' && (p.tru ?? 0) < -20 && !kin(p)) { a.w = -1; say(`${p.n} has had enough of your ${WK[a.k].n.toLowerCase()}, and leaves.`, 'warning', { me: 1 }); } } } }
 /** Things that can have good and bad days: big holdings and your own yards. */
-export const ventures = () => allYards().filter(y => y.a.w >= 0).map(y => ({ id: 1000 + y.l.p * 100 + y.l.n * 10 + y.i, n: WK[y.a.k].n.toLowerCase(), v: Math.max(4, Math.round(handInc(y.l, y.i) * 0.9)), p: y.l.p, lose: () => { y.l.a[y.i] = null; } }));
+export const ventures = () => allYards().filter(y => y.a.w >= 0 && !steward(y.l.p)).map(y => ({ id: 1000 + y.l.p * 100 + y.l.n * 10 + y.i, n: WK[y.a.k].n.toLowerCase(), v: Math.max(4, Math.round(handInc(y.l, y.i) * 0.9)), p: y.l.p, lose: () => { y.l.a[y.i] = null; } }));
 export const fitAt = (l: Lot, i: number, lv = l.a[i]!.lv) => fit(jobSkill(me(), ownJob(l, i, l.a[i]!, lv)), ownJob(l, i, l.a[i]!, lv).diff);
 export const skillLine = (p: Person, k: string) => { const f = FAMS[JOB[WK[k].j[0]].fam]; return `${SK[f.s].n}: ${RANKS[rankOf(base(p, f.s))].toLowerCase()}`; };
 /** Lives begun before land came in lots: the house, the fields and the shops they own find ground of their own. */

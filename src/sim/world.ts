@@ -5,13 +5,14 @@ import { credit } from './jobs.ts';
 import type { Arc } from './arcs.ts';
 import type { Order } from './orders.ts';
 import type { Proj } from './plans.ts';
+import type { Deal } from './craft.ts';
 import { usual } from './calendar.ts';
 import { settleOld } from './lots.ts';
 import { bell, best, chance, clamp, hash, pick, rf, ri, rnd, seed, seedNow } from './rng.ts';
 export interface Face { skin: number; hair: number; hc: number; beard: number; iris: number; nose: number; w: number; /** Shape of the face, 0 to 99 each, in the order figure.ts lists them. */ g?: number[]; /** Which eyes, brows, mouth and marks. */ e?: number; br?: number; m?: number; x?: number; /** Which of the nine heads, 0 to 8, and which of the four bodies, 0 to 3. */ hd?: number; bd?: number }
 export interface Person {
   id: number; n: string; h: number; f: boolean; b: number; d?: number; at: number; k: number; sk: number[]; tal: number[]; str: number; cha: number; hp: number; pre: number; mo: number; fa: number; sp: number; kids: number[];
-  role: string; tr?: Track; off: number[]; rel: number; /** How far they trust you with money and promises, −100 to 100. */ tru?: number; love: number; tmp: number; st: 0 | 1 | 2; look: Face; preg?: number; pf?: number; trk?: Partial<Record<Track, [number, number]>>; edu?: Track | 'home'; met?: 1; hired?: 1; sir?: 1; /** What they remember of you: what, and on which day. */ mem?: [string, number][]; anc?: number; vg?: number;
+  role: string; tr?: Track; off: number[]; rel: number; /** How far they trust you with money and promises, −100 to 100. */ tru?: number; love: number; tmp: number; st: 0 | 1 | 2; look: Face; preg?: number; pf?: number; trk?: Partial<Record<Track, [number, number]>>; edu?: Track | 'home'; met?: 1; hired?: 1; sir?: 1; /** What they remember of you: what, and on which day. */ mem?: [string, number][]; anc?: number; /** Techniques learned. */ tec?: string[]; vg?: number;
 }
 export interface House { id: number; n: string; k: number; c1: number; c2: number; ch: string; st: 0 | 1 | 2; w: number; rel: number; pre: number }
 export interface Office { id: number; kind: string; p: number; k: number; who: number; since: number; vac?: number }
@@ -19,7 +20,7 @@ export interface Place { id: number; n: string; t: PType; k: number; k0: number;
 export interface War { a: number; d: number; sc: number; since: number; tgt: number; last: string }
 export interface Home { id: number; p: number; /** The lot it stands on. */ lot?: number; plot: number; w: number; h: number; rooms: { t: string; x: number; y: number; lv: number }[] }
 /** One area of a lot. k: a yard's kind, or 'house' (then lv is the house's id). w: who works it. */
-export interface Area { k: string; lv: number; w: number; last: number }
+export interface Area { k: string; lv: number; w: number; last: number; /** What whoever works here aims for, and how well customers speak of it, 0 to 100. */ foc?: 'push' | 'fine' | 'train' | 'store'; cus?: number }
 /** A piece of land you own: which place, which of its lots, and what stands on each area. */
 /** `c`: what was paid for it. */
 export interface Lot { p: number; n: number; a: (Area | null)[]; c?: number; /** Rented, not owned: what it costs each season, and who shares it. */ r?: number; mate?: number }
@@ -32,7 +33,7 @@ export interface Dyn {
   /** Hour of the day, 6 to 26. */ hr: number; /** Rest, food, company: 0 to 100. */ need: [number, number, number]; /** Things that can only be done once a day. */ did: Record<string, 1>; /** Coin at sunrise. */ dawn: number; done: string[]; gen: number; stat: Record<string, number>; heir: number; sides: Record<string, number>;
   /** A rented bed: where, a room (0) or a cottage (1), and what it costs each season. */ rent?: { p: number; k: 0 | 1; c: number }; /** How far the first-day lessons have got; missing once they are over. */ tut?: number; errs?: Errand[]; /** Shifts worked at each job, guilds joined, and small things carried. */ jobs?: Record<string, number>; guilds?: string[]; bag?: Record<string, number>; /** Who wants something, place by place. */ board?: Record<number, { d: number; l: Errand[] }>;
   /** Land, building materials (timber, stone, iron), and sets for rooms and trades. */ lots?: Lot[]; mat?: [number, number, number]; kits?: Record<string, number>;
-  /** Stories being lived, and the day each was last over. */ fest?: { s: number; prep?: 1; levy?: 1 }; sign?: { f: Fam; s: number }; lastMom?: number; pupil?: number; owed?: { p: number; c: number; d: number; ok: number }[]; gifts?: Record<string, [number, number]>; shares?: { n: string; c: number; p: number }[]; arcs?: Arc[]; told?: Record<string, number>; lastTale?: number; /** What the corner of the screen follows. */ track?: string; /** Special orders in hand. */ orders?: Order[]; ordn?: number; /** Things you have set yourself to do, and the ambition you picked. */ proj?: Proj[]; amb?: string; /** The day this one took up the name. */ born?: number;
+  /** Stories being lived, and the day each was last over. */ fest?: { s: number; prep?: 1; levy?: 1 }; sign?: { f: Fam; s: number }; lastMom?: number; /** Things made, plain and fine; half-finished batches; what each market is tired of; contracts in hand. */ made?: Record<string, [number, number]>; part?: Record<string, number>; glut?: Record<string, [number, number]>; deals?: Deal[]; dealt?: number[]; /** Places visited, hidden places heard of or found, and where you mean to go. */ seen?: Record<number, number>; sites?: Record<number, { r?: 1; f?: number; g?: number }>; sigs?: Record<number, number>; pin?: number; /** Who runs your yards for you, place by place. */ stew?: Record<number, number>; pupil?: number; owed?: { p: number; c: number; d: number; ok: number }[]; gifts?: Record<string, [number, number]>; shares?: { n: string; c: number; p: number }[]; arcs?: Arc[]; told?: Record<string, number>; lastTale?: number; /** What the corner of the screen follows. */ track?: string; /** Special orders in hand. */ orders?: Order[]; ordn?: number; /** Things you have set yourself to do, and the ambition you picked. */ proj?: Proj[]; amb?: string; /** The day this one took up the name. */ born?: number;
 }
 export interface Log { s: number; t: string; i: string; big?: 1; me?: 1; k?: number }
 export interface Ev { id: string; a?: any; /** Its own dice, thrown once. */ r?: number }

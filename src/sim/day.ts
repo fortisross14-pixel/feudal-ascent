@@ -5,6 +5,8 @@ import { JOB, LESSONS } from './defs.ts';
 import { routineJob } from './lots.ts';
 import { arcsDay } from './arcs.ts';
 import { ordersDay } from './orders.ts';
+import { dealsDay } from './craft.ts';
+import { tless } from './tech.ts';
 import { festNight } from './calendar.ts';
 import { moments, owed } from './moments.ts';
 import { D, S, age, bldsOf, can, family, heal, homeHere, lastSeason, lesson, like, live, lodging, me, milestones, mySeason, nearBy, offers, pay, residence, roll, roomLv, work, worldSeason, type Act, type R } from './game.ts';
@@ -20,7 +22,7 @@ export const NEED = [{ n: 'Rest', i: 'bed', lo: 'You are tired. Go to bed', no: 
 export const vigour = () => { const [r, f, c] = S.D.need, q = (v: number, a: number, b: number) => (v < 10 ? a : v < 28 ? b : 1); return q(r, 0.6, 0.82) * q(f, 0.6, 0.82) * q(c, 0.85, 0.93) * (Math.min(r, f, c) > 55 ? 1.1 : 1); };
 export const mood = () => { const v = vigour(), n = S.D.need, i = n.indexOf(Math.min(...n)); return v > 1 ? 'In good heart: work and lessons go 10% better' : v === 1 ? 'Well enough' : `${NEED[i].lo}. You work ${Math.round((1 - v) * 100)}% worse`; };
 /** Time passes and the body notices. */
-export function drift(h: number, tired = 0, co = 0) { const d = S.D, n = d.need; d.hr += h; n[0] = clamp(n[0] - h * 3.6 - tired); n[1] = clamp(n[1] - h * 4.2); n[2] = clamp(n[2] - h * 1.5 + co); if (n[1] <= 0) heal(-0.7 * h); }
+export function drift(h: number, tired = 0, co = 0) { const d = S.D, n = d.need; d.hr += h; n[0] = clamp(n[0] - h * 3.6 - (tired > 0 ? tired * tless('tire') : tired)); n[1] = clamp(n[1] - h * 4.2); n[2] = clamp(n[2] - h * 1.5 + co); if (n[1] <= 0) heal(-0.7 * h); }
 export function spend(h: number, tired = 0, co = 0) { drift(h, tired, co); if (S.D.hr >= DROP) night('faint'); }
 export type Bed = 'bed' | 'rough' | 'camp' | 'faint';
 /** What the morning has to say for itself. Read and cleared by the interface. */
@@ -29,7 +31,7 @@ const homely = () => { const h = homeHere(); return h ? family().filter(p => p.a
 /** Sleep. The next thing you know it is tomorrow. */
 export function night(q: Bed) {
   const d = S.D, late = Math.max(0, d.hr - 24), n = d.need, c0 = d.coin; festNight(S.day); S.day++; d.hr = q === 'faint' ? 9 : WAKE; d.did = {}; n[0] = { bed: clamp(100 - late * 10), camp: 80, rough: 62, faint: 48 }[q]; if (n[1] < 5) heal(-4); n[1] = clamp(n[1] - 12); n[2] = clamp(n[2] + (homely() ? 16 : -3)); heal({ bed: 2.2 + (homeHere() ? roomLv('bed') : 0), camp: 0, rough: -2, faint: -6 }[q]); if (q === 'faint') pay(Math.min(Math.max(0, d.coin), Math.round(Math.max(0, d.coin) * 0.04)));
-  const dawn = d.dawn; let turn: { inc: number; out: number } | null = null; if (S.day % DAYS === 0) { worldSeason(); mySeason(); turn = lastSeason(); } else if (S.day % DAYS === 3) roll(); if (S.day % DAYS) milestones(); if (S.P[S.me]?.d === undefined) { arcsDay(); ordersDay(); owed(); moments(); for (const l of S.L) offers(l.id); } woke.v = { q, coin: Math.round((c0 - dawn) * 10) / 10, turn }; d.dawn = d.coin;
+  const dawn = d.dawn; let turn: { inc: number; out: number } | null = null; if (S.day % DAYS === 0) { worldSeason(); mySeason(); turn = lastSeason(); } else if (S.day % DAYS === 3) roll(); if (S.day % DAYS) milestones(); if (S.P[S.me]?.d === undefined) { arcsDay(); ordersDay(); dealsDay(); owed(); moments(); for (const l of S.L) offers(l.id); } woke.v = { q, coin: Math.round((c0 - dawn) * 10) / 10, turn }; d.dawn = d.coin;
 }
 /** Whole days away: on campaign, over parchment, at a long wedding. Somebody feeds you. */
 export function pass(days: number) { for (let i = 0; i < days && !S.over; i++) { night('camp'); const n = S.D.need; n[1] = Math.max(60, n[1]); n[2] = Math.max(45, n[2]); } }

@@ -4,6 +4,7 @@ import * as G from '../sim/game.ts';
 import { D, S, SE, age, fmt, here, live, me, type Person, type R } from '../sim/game.ts';
 import * as A from '../sim/arcs.ts';
 import * as CAL from '../sim/calendar.ts';
+import { deals, holds, iconOf, nameOf } from '../sim/craft.ts';
 import * as O from '../sim/orders.ts';
 import * as L from '../sim/plans.ts';
 import { EK, mineE, quit, todo } from '../sim/errands.ts';
@@ -38,7 +39,7 @@ export const ambitions = () => open('amb', () => ({ t: 'What do you want from li
 // ── today
 /** Yesterday's work, ready to be done again. */
 export const again = () => { const j = G.jobNow(); if (!j || D().tut !== undefined) return null; const no = D().hr > 18 ? 'Work starts again in the morning' : D().need[0] < 12 ? 'Too tired. Sleep first' : !j.own && !G.isOpen(j.b) ? 'Closed for the night' : undefined; return { j, no, pay: G.jobPay(j) * (cfg.quick ? 1.12 : 1) }; };
-const tipGo = (t: L.Tip) => { if (t.go === 'bed') to.bed(); else if (t.go === 'home') { close(true); to.view('home'); } else if (t.aim) to.aim(t.aim); };
+const tipGo = (t: L.Tip) => { if (t.go === 'bed') to.bed(); else if (t.go === 'home') { close(true); to.view('home'); } else if (t.go === 'tech') to.tech(t.i as never); else if (t.go === 'deals') to.deals(); else if (t.aim) to.aim(t.aim); };
 export const today = (root = true) => open('today', () => {
   const s = now(), less = lesson() >= 0, d = D(), ar = A.accepted(), E = mineE(), OR = O.orders(), P = L.projs(), tips = less ? [] : L.today().slice(0, 3), ag = again(), g = L.goalOf(), tour = S.tour.find(t => t.s === SE() && S.L[t.p].k === me().k), nm = here().n;
   return { t: less ? 'Your first day' : 'Today', i: ic('star'), sub: `Day ${G.dayOf()} of ${SEASONS[SE() % 4].toLowerCase()}, ${G.clock()}, in ${nm}`, body: [
@@ -46,9 +47,10 @@ export const today = (root = true) => open('today', () => {
     tips.length || ag ? h('h3', 'Now') : null, ...tips.map(t => rowB(ic(t.i), t.n, t.d, null, { hot: !!t.hot, id: 'tip', tap: () => tipGo(t) })), ag ? rowB(ic('c_hammer'), `Work again: ${low(ag.j.n)}`, ag.no ?? (ag.j.own ? 'On your own ground' : `At the ${BN[ag.j.b].toLowerCase()}`), money(ag.pay, `${G.SHIFT} hours`), { id: 'again', no: ag.no, hot: !tips.some(t => t.hot), tap: () => to.again() }) : null,
     ar.length ? h('h3', 'Your stories') : null, ...ar.map(a => { const q = A.stageOf(a)!, x = A.ctx(a), t = A.taleOf(a), l = A.leftOf(a), who = q.k === 'see' ? x.p(q.who) : undefined, away = who && who.at !== me().at ? `In ${S.L[who.at].n}. ` : ''; return thread('arc:' + a.id, t.i, q.n(x), `${t.n}. ${away}${l >= 0 ? days(l) : q.k === 'do' && q.need > 1 ? A.countOf(a) : q.k === 'wait' ? 'Give it time' : ''}`, undefined, q.k === 'do' && q.need > 1 ? A.progress(a) : undefined, () => talePage(a)); }),
     E.length || OR.length ? h('h3', 'Promises') : null, ...E.map(e => thread('e' + e.id, EK[e.k].i, todo(e), `${EK[e.k].n}. ${e.till - SE() < 1 ? 'Before the season ends' : 'No great hurry'}`, money(e.coin), undefined, () => sure('Give up this errand?', 'They will trust you less, and ask somebody else.', 'Give it up', () => { quit(e); return { t: 'You let them down', i: 'cross', bad: 1 }; }))), ...OR.map(o => thread('o' + o.id, 'quill', `Finish ${o.what}`, `${o.p === me().at ? `At the ${BN[o.b].toLowerCase()}` : `In ${S.L[o.p].n}`}. ${days(o.till - S.day)}`, money(o.coin), o.done / o.n, () => order(o))),
+    !less && deals().length ? [h('h3', 'Contracts'), ...deals().map(q => rowB(ic(iconOf(q.k)), `${q.n} ${low(nameOf(q.k))}`, `${q.p === me().at ? 'Here' : `To ${S.L[q.p].n}`}. ${days(q.till - S.day)}`, money(q.coin), { extra: bar(Math.min(1, holds(q.k, !!q.fine) / q.n)), tap: () => to.deals() }))] : null,
     less ? null : [h('h3', 'Your projects'), ...P.map(p => { const q = L.planOf(p); if (!q) return null; const st = L.stepOf(q); return thread('p:' + q.id, q.i, q.n, p.p ? 'Set aside for now' : st ? `Next: ${low(st.t)}` : 'Done', undefined, L.progressOf(q), () => project(q.id)); }), P.length < L.MAXP ? rowB(ic('plus'), P.length ? 'Add another' : 'Choose something to work towards', 'A job, a friend, a home, a horse', null, { id: 'wishes', hot: !P.length, tap: wishes }) : null],
     less || !g ? null : [h('h3', 'Your ambition'), rowB(ic(g.i), g.n, g.d, null, { id: 'amb', extra: bar(g.f()), tap: ambitions })], less ? null : [h('h3', 'This season'), (n => rowB(ic(n.f.i), n.f.n, `${CAL.inDays(n.days)}. ${CAL.brought() && n.f.q === SE() % 4 ? 'You have brought your share' : n.f.prep}`, null, { id: 'year', tap: year }))(CAL.nextFest())], tour && !less ? [rowB(ic('joust'), `A tournament in ${S.L[tour.p].n}`, tour.p === me().at ? 'Here, until the season ends' : `${G.span(G.roadH(tour.p))} away`, null, { tap: () => { close(true); to.view('map'); } })] : null,
-    less ? null : [h('h3', 'Looking back'), rowB(ic('chronicle'), 'The story so far', 'Everything written down', null, { tap: () => to.story() })]] };
+    less ? null : [h('h3', 'Looking back'), rowB(ic('i_compass'), 'Your atlas', 'Where you have been, and what you have heard of', null, { id: 'atlas', tap: () => to.atlas() }), rowB(ic('chronicle'), 'The story so far', 'Everything written down', null, { tap: () => to.story() })]] };
 }, { root });
 /** The four feasts, and what each season does to prices. */
 export const year = () => open('year', () => ({ t: 'The year ahead', i: ic('calendar'), sub: `It is day ${G.dayOf()} of ${SEASONS[SE() % 4].toLowerCase()}`, body: CAL.yearPlan().map(({ f, days, at }) => [h('h3', SEASONS[f.q], h('small', at)), h('div.row' + (days === 0 ? '.hot' : ''), ic(f.i), h('div', h('b', `${f.n}, ${CAL.inDays(days).toLowerCase()}`), h('small', f.hi), h('small', `${f.prep}. ${CAL.marketTip(f.q)}`)))]) }));

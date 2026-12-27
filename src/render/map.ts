@@ -67,7 +67,9 @@ export class WorldMap implements View {
     let a: 'idle' | 'walk' = 'idle'; if (this.trip) { const T = this.trip; T.t += (dt * T.sp) / T.len; const [x, z, r] = this.at(T.p, Math.min(1, T.t)); this.pos.x = x; this.pos.z = z; this.pos.ry = r; a = 'walk'; this.boat.visible = T.sea; if (T.sea) { this.boat.position.set(x, 0.1, z); this.boat.rotation.y = r; } if (T.t >= 1) { this.trip = null; this.boat.visible = false; T.done(); } }
     const y = act(this.P, a, t), s = 1.05, h = Math.max(0.05, H(this.pos.x, this.pos.z)); this.me.begin(); if (!this.boat.visible) this.me.put(this.pos.x, h + y * s, this.pos.z, this.pos.ry, s, 1, this.P); this.me.end(); this.ring.position.set(this.pos.x, h + 0.12, this.pos.z); const k = 1 + Math.sin(t * 2.6) * 0.07; this.ring.scale.set(k, 1, k); this.ring.visible = !this.boat.visible;
   }
-  tap(r: THREE.Ray) { const g = ground(r, 0.5); if (!g) return; let b = -1, v = 3.4; for (const p of S.L) { const d = Math.hypot(p.x - g.x, p.y - g.z); if (d < v) { v = d; b = p.id; } } if (b >= 0) this.onPlace(b); }
+  tap(r: THREE.Ray) { if (this.trip) { this.trip.sp *= 5; return; } const g = ground(r, 0.5); if (!g) return; let b = -1, v = 3.4; for (const p of S.L) { const d = Math.hypot(p.x - g.x, p.y - g.z); if (d < v) { v = d; b = p.id; } } if (b >= 0) this.onPlace(b); }
+  /** Halfway along a road, for something hidden beside it. */
+  mid(a: number, b: number) { const p = pathOf(a, b), q = p[p.length >> 1]; return new THREE.Vector3(q[0], H(q[0], q[1]) + 1, q[1]); }
   get moving() { return !!this.trip; }
   dispose() { freeTree(this.root); void this.horse; void mixC; }
 }
