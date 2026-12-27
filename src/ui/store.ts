@@ -29,6 +29,8 @@ async function write(k: string, v: string | null) {
 export const get = (k: string) => mem.get(k) ?? null;
 /** Keep something, or null to throw it away. The database keeps writes in order, so nothing waits its turn. */
 export function put(k: string, v: string | null) { if (v === null) mem.delete(k); else mem.set(k, v); pending.set(k, v); void write(k, v); }
+/** Wait for every save on its way. True when all of it is safely kept. */
+export async function settled(ms = 6000): Promise<boolean> { for (const t = Date.now(); pending.size && !kept.bad && Date.now() - t < ms; ) await new Promise(ok => setTimeout(ok, 40)); return !pending.size && !kept.bad; }
 /** Leaving: the page may be gone before the database answers, so whatever is still on its way is also noted in the small box, which is instant. */
 export function parting() { for (const [k, v] of pending) if (v === null) box.del(k); else box.put(k, v); }
 const whole = (s: string) => { try { return !!JSON.parse(s); } catch { return false; } };

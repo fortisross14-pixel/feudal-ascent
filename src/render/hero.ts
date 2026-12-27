@@ -5,7 +5,7 @@ import { Batch, CUT, U } from './mat.ts';
 import { Flecks } from './scene.ts';
 import { part } from './kit.ts';
 import { figure } from './figure.ts';
-import { headOf, lookOf, sizeOf } from './looks.ts';
+import { crownUp, headOf, lookOf, sizeOf } from './looks.ts';
 import type { Nav, Obb, V2 } from './nav.ts';
 import { S, D, type Person } from '../sim/game.ts';
 const flat = (color: number, op = 1, top = false) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false, depthTest: !top, side: THREE.DoubleSide, fog: false, toneMapped: false });
@@ -48,8 +48,8 @@ export class Hero {
   update(t: number, dt: number, base = 0) {
     let a = this.a, v = 0; if (this.path.length) { const far = this.path.reduce((s, q, i) => s + Math.hypot(q[0] - (i ? this.path[i - 1][0] : this.x), q[1] - (i ? this.path[i - 1][1] : this.z)), 0); v = far > 3.2 ? 6 : 3.1; a = far > 3.2 ? 'run' : 'walk'; let go = v * dt; this.walked += go; while (go > 0 && this.path.length) { const [tx, tz] = this.path[0], dx = tx - this.x, dz = tz - this.z, d = Math.hypot(dx, dz); if (d <= go) { this.x = tx; this.z = tz; go -= d; this.path.shift(); } else { this.x += (dx / d) * go; this.z += (dz / d) * go; const g = Math.atan2(dx, dz); let q = g - this.ry; q = ((((q + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) - Math.PI; this.ry += q * Math.min(1, dt * 13); go = 0; } }
       this.foot -= dt; if (this.foot < 0) { this.foot = a === 'run' ? 0.29 : 0.42; this.onStep(); if (this.dusty && a === 'run') this.fx.burst(this.x - Math.sin(this.ry) * 0.2, base + 0.08, this.z - Math.cos(this.ry) * 0.2, 3, 0.7, U.uSnow.value > 0.5 ? 0xeef4ff : 0xcdb68c, 1.5, 2.6, 0.7); } if (!this.path.length) { a = 'idle'; const f = this.then; this.then = null; if (f) queueMicrotask(f); } }
-    const s = sizeOf(this.p), y = this.beat(a, t, dt); this.P[13] *= headOf(this.p); this.b.begin(); this.b.put(this.x, base + y * s, this.z, this.ry, s, 1, this.P); this.b.end(); this.tip.set(this.x, base + 1.95 * s, this.z);
-    this.ring.position.set(this.x, base + 0.05, this.z); this.disc.position.set(this.x, base + 0.045, this.z); const q = 1 + Math.sin(t * 3) * 0.05; this.ring.scale.set(q, 1, q); this.gem.position.set(this.x, base + 2.12 * s + Math.sin(t * 3) * 0.07, this.z); this.gem.rotation.y = t * 1.6;
+    const s = sizeOf(this.p), y = this.beat(a, t, dt); this.P[13] *= headOf(this.p); this.b.begin(); this.b.put(this.x, base + y * s, this.z, this.ry, s, 1, this.P); this.b.end(); this.tip.set(this.x, base + crownUp(this.p) + 0.2, this.z);
+    this.ring.position.set(this.x, base + 0.05, this.z); this.disc.position.set(this.x, base + 0.045, this.z); const q = 1 + Math.sin(t * 3) * 0.05; this.ring.scale.set(q, 1, q); this.gem.position.set(this.x, base + crownUp(this.p) + 0.4 + Math.sin(t * 3) * 0.07, this.z); this.gem.rotation.y = t * 1.6;
     this.ring.visible = this.disc.visible = this.gem.visible = this.swing === null; this.gt += dt; this.goal.visible = this.gt < 0.6 || (this.path.length > 0 && this.gt < 30); const e = Math.min(1, this.gt / 0.35), k = 1.5 - 0.7 * e; this.goal.scale.set(k, 1, k); (this.goal.material as THREE.MeshBasicMaterial).opacity = this.path.length ? 0.85 : Math.max(0, 0.9 - this.gt * 1.6);
     if (this.to) { this.arrow.position.set(this.to.x, this.to.y + Math.abs(Math.sin(t * 3.4)) * 0.45, this.to.z); this.arrow.rotation.y = Math.sin(t * 1.5) * 0.18; this.tt -= dt; if (this.tt <= 0) { this.tt = 0.45; this.trail(); } } CUT.on = true; CUT.p.set(this.x, base + 0.95, this.z); void this.seat;
   }

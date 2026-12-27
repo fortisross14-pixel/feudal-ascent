@@ -4,7 +4,7 @@ self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.o
 // Other games share this address, so only this game's own old copies are cleared.
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('blood-crown-') && n !== C).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
-  const r = e.request, u = new URL(r.url); if (r.method !== 'GET' || u.origin !== location.origin) return;
+  const r = e.request, u = new URL(r.url); if (r.method !== 'GET' || u.origin !== location.origin || u.pathname.endsWith('/version.json')) return; // asking for the newest version must never be answered from the kept copy
   const page = r.mode === 'navigate', key = page ? './' : r;
   e.respondWith((async () => {
     const c = await caches.open(C), kept = await c.match(key);

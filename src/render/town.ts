@@ -5,7 +5,7 @@ import { mixC, palette } from './kit.ts';
 import { Batch } from './mat.ts';
 import { flag, freeTree, GR, kpal, land, noise, Smoke, smooth, Tiles, topOf } from './scene.ts';
 import { WATER, ground, hitPillar, type Anchor, type View } from './stage.ts';
-import { geoOf, headOf, lookOf, sizeOf } from './looks.ts';
+import { crownUp, geoOf, headOf, lookOf, sizeOf } from './looks.ts';
 import { BN, KINGDOMS, PLACES, type Bld } from '../sim/defs.ts';
 import { D, S, SE, age, bldsOf, homeHere, live, mine, nearBy, topOff, OFFW, type Person } from '../sim/game.ts';
 import { Hero, hitBox } from './hero.ts';
@@ -127,7 +127,7 @@ export class Town implements View {
     for (const w of this.walkers) {
       let a: Act = w.act2; if (w.path.length) { const [tx, tz] = w.path[0], dx = tx - w.x, dz = tz - w.z, d = Math.hypot(dx, dz), v = w.sp * dt; if (d <= v) { w.path.shift(); } else { w.x += (dx / d) * v; w.z += (dz / d) * v; const g = Math.atan2(dx, dz); let q = g - w.ry; q = ((q + Math.PI * 3) % (Math.PI * 2)) - Math.PI; w.ry += q * Math.min(1, dt * 9); } a = w.sp > 2.4 ? 'run' : 'walk'; }
       else { w.wait -= dt; if (w.talk) { w.talk -= dt; if (w.talk <= 0) w.talk = 0; a = 'talk'; const m = this.you; if (m) w.ry = Math.atan2(m.x - w.x, m.z - w.z); if (w.talk && m && m.moving) a = 'idle'; } if (w.wait <= 0) { const n = this.nodes[Math.floor(Math.random() * this.nodes.length)]; if (Math.hypot(n.x, n.z) < 40) w.path = this.route(w.x, w.z, n.x + (Math.random() - 0.5) * 2, n.z + (Math.random() - 0.5) * 2); w.wait = 2 + Math.random() * 9; } }
-      const y = act(P, a, t + w.seed, 0, w.seed); P[13] *= w.hd; w.b.begin(); w.b.put(w.x, y * w.sc, w.z, w.ry, w.sc, 1, P); w.b.end(); w.tip.set(w.x, 2.1 * w.sc, w.z);
+      const y = act(P, a, t + w.seed, 0, w.seed); P[13] *= w.hd; w.b.begin(); w.b.put(w.x, y * w.sc, w.z, w.ry, w.sc, 1, P); w.b.end(); w.tip.set(w.x, crownUp(w.p) + 0.36, w.z);
     }
     P.fill(0); P[13] = 1; if (this.chase && this.you) for (const a of this.hens) { const dx = a.x - this.you.x, dz = a.z - this.you.z, d = Math.hypot(dx, dz); if (d < 0.95) { this.hens.splice(this.hens.indexOf(a), 1); this.onHen(); break; } if (d < 3.4) { a.r = Math.atan2(dx, dz) + Math.sin(t * 3 + a.s) * 0.7; a.m = 1; a.t = 0.3; a.s = 2.5; } else a.s = 1; } for (const g of this.beasts) { g.b.begin(); for (const a of g.a) { a.t -= dt; if (a.t < 0) { a.m = a.m ? 0 : 1; a.t = a.m ? 0.6 + Math.random() * (g.hop ? 0.8 : 2) : 1 + Math.random() * 6; if (a.m) a.r += (Math.random() - 0.5) * 2.4; } if (a.m) { const v = (g.hop ? 1.1 : 0.55) * a.s * dt, nx = a.x + Math.sin(a.r) * v, nz = a.z + Math.cos(a.r) * v; if (this.box.some(o => over({ x: nx, z: nz, w: 0.4, d: 0.4, r: 0 }, o, 0))) a.r += 2; else { a.x = nx; a.z = nz; } } g.b.put(a.x, a.m ? Math.abs(Math.sin(t * 9 + a.x)) * (g.hop ? 0.07 : 0.03) : 0, a.z, a.r, 1, 1, P, !a.m && Math.sin(t * 0.7 + a.x * 3) > 0.3 ? 0.1 : 0); } g.b.end(); }
   }

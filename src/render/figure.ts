@@ -16,7 +16,7 @@ export const OUT: Record<string, [string, string]> = {
   gambeson: ['plain', 'boots'], mail: ['mail', 'boots'], plate: ['plate', 'plate'], royal: ['wide', 'boots'], dress: ['plain', 'hose'], gown: ['bell', 'hose'], noble: ['bell', 'hose'], nun: ['wide', 'hose'],
 };
 /** Hats that hide the hair, and what still shows under them. */
-const UNDER: Record<string, 'none' | 'trim' | 'all'> = { h_hood: 'none', h_great: 'none', h_basc: 'none', h_coifmail: 'none', h_wimple: 'none', h_coif: 'none', h_nasal: 'trim', h_kettle: 'trim', h_mitre: 'trim', h_cap: 'trim', h_chap: 'trim', h_straw: 'trim', h_hennin: 'trim', h_veil: 'trim', h_circlet: 'all', h_coronet: 'all', h_crown: 'trim' };
+const UNDER: Record<string, 'none' | 'trim' | 'all'> = { h_hood: 'none', h_great: 'none', h_basc: 'none', h_coifmail: 'none', h_wimple: 'none', h_coif: 'none', h_nasal: 'trim', h_kettle: 'trim', h_mitre: 'trim', h_cap: 'trim', h_chap: 'trim', h_straw: 'trim', h_hennin: 'all', h_veil: 'trim', h_circlet: 'all', h_coronet: 'all', h_crown: 'trim' };
 /** Styles sculpted on a woman's head; the rest were made on a man's. */
 const HERS = new Set(['loose', 'sleek', 'plait', 'twin', 'bun', 'crown', 'coils', 'bob', 'ftail', 'underf'].map(n => 'hair_' + n));
 const cache = new Map<string, THREE.BufferGeometry>();
@@ -27,6 +27,7 @@ export function figure(l: Look): THREE.BufferGeometry {
 export const GENES = ['jaw', 'chin', 'cheek', 'len', 'eye', 'gap', 'tilt', 'brow', 'nose', 'noseL', 'mouth', 'mouthY', 'ears', 'girth'] as const;
 /** Where the head sits on each body: chin and neck. The first is the child. */
 const SEAT = [{ y: CHIN, z: -0.012, r: 0.058, c: 1.295 }, ...BODY.map(b => ({ y: b.y[5], z: b.nz, r: b.nr, c: b.y[4] }))];
+export const chinOf = (body: number) => SEAT[body].y;
 // the rig learns each body's joints once
 BODY.forEach((b, i) => { const o = (i + 1) * 6, J = b.J, thigh = b.J.hip[1] - b.J.kn[1], set = (k: number, a: number[]) => JOINTS[o + k].set(a[0], a[1], a[2]); set(0, J.sh); set(1, J.el); set(2, J.hip); set(3, J.kn); set(4, [0, Math.min(b.y[4], b.y[5]) - 0.02, b.nz]); set(5, [(i === 2 ? 0.09 : i === 6 ? 0.075 : i === 7 ? 0.035 : i === 0 || i === 4 ? -0.02 : 0.02), b.J.hip[1] / 0.8, thigh]); });
 const EYE = [{ i: 1, lid: 0 }, { i: 0.96, lid: 0.4 }, { i: 1.18, lid: 0 }, { i: 0.9, lid: 0.7 }, { i: 1.08, lid: 0.2 }];
@@ -44,6 +45,8 @@ function eyes(b: Build, l: Look, hn: string, pal: Float32Array, P: Paint) {
 const TAU = Math.PI * 2;
 /** Very fair skin keeps some warmth, so that sunlight does not bleach it. */
 const flesh = (c: number) => { const C = new THREE.Color(c), q = { h: 0, s: 0, l: 0 }; C.getHSL(q); if (q.l > 0.58) C.setHSL(q.h * 0.92, q.s, 0.58 + (q.l - 0.58) * 0.52); return C.getHex(); };
+/** The darkest hair is lifted a little, or its shape is lost. */
+const strand = (c: number) => { const C = new THREE.Color(c), q = { h: 0, s: 0, l: 0 }; C.getHSL(q); if (q.l < 0.03) C.setHSL(q.h, q.s, 0.014 + q.l * 0.533); return C.getHex(); };
 /** Paint on the skin: a red nose, warm cheeks and ears, and lips. */
 function blush(b: Build, v0: number, h: ReturnType<typeof head>, dy: number, dz: number, f: boolean, rosy: number, lip: number) {
   const L = new THREE.Color(lip), g = (d: number) => Math.exp(-d * d); for (let i = v0; i < b.pos.length; i += 3) {
@@ -53,13 +56,13 @@ function blush(b: Build, v0: number, h: ReturnType<typeof head>, dy: number, dz:
   }
 }
 export function buildFigure(l: Look): Build {
-  const b = new Build(), s = l.f ? '_f' : '_m', G = GENES.map((_, i) => ((l.g?.[i] ?? 50) - 49.5) / 49.5), dark = new THREE.Color(flesh(l.skin)).multiplyScalar(0.82).lerp(new THREE.Color(0xa8403a), l.f ? 0.4 : 0.2).getHex();
-  const p: Paint = { skin: flesh(l.skin), hair: l.hairC, iris: l.iris, lip: l.lip ?? dark, cloth: l.c1, cloth2: l.c2, trim: l.trim, team: l.team, team2: l.team2, metal: l.metal ?? 0x9fa9b4 }, pal = palette(p), hp = l.hatC !== undefined ? palette({ ...p, cloth: l.hatC }) : pal;
+  const b = new Build(); b.lit = 0.66; const s = l.f ? '_f' : '_m', G = GENES.map((_, i) => ((l.g?.[i] ?? 50) - 49.5) / 49.5), dark = new THREE.Color(flesh(l.skin)).multiplyScalar(0.82).lerp(new THREE.Color(0xa8403a), l.f ? 0.4 : 0.2).getHex();
+  const p: Paint = { skin: flesh(l.skin), hair: strand(l.hairC), iris: l.iris, lip: l.lip ?? dark, cloth: l.c1, cloth2: l.c2, trim: l.trim, team: l.team, team2: l.team2, metal: l.metal ?? 0x9fa9b4 }, pal = palette(p), hp = l.hatC !== undefined ? palette({ ...p, cloth: l.hatC }) : pal;
   const [sl, lg] = OUT[l.outfit] ?? OUT.tunic, own = hasPart(l.outfit + s), out = own ? l.outfit + s : l.outfit + (l.f ? '_m' : '_f'), F = l.body ? body(l.body) : null, Z = l.body * 32, seat = SEAT[l.body];
   b.bone = Z; if (F) { b.warp = trunk(F, own ? l.f : !l.f, G[13] * 0.009); b.add(out, pal); if (l.cloak) { b.warp = trunk(F, l.f, 0.012); b.add(l.cloak, pal); } if (l.quiver) b.add('quiver', pal); b.warp = null; }
   else { b.push(0, 0, 0, 0, [1.02, 1, 1.02]); b.add(out, pal); if (l.cloak) b.add(l.cloak, pal); b.pop(); }
   // the head: sculpt, neck, eyes, then everything worn on it
-  const h = head(l.head), dy = seat.y - CHIN, dz = seat.z - h.nz, W = 1 + (G[0] + G[2]) * 0.022, H = 1 + G[3] * 0.03; b.bone = Z + B.head; b.push(0, dy + CHIN * (1 - H), dz, 0, [W, H, 1]);
+  const h = head(l.head), dy = seat.y - CHIN, dz = seat.z - h.nz, W = 1 + (G[0] + G[2]) * 0.022, H = 1 + G[3] * 0.03; b.bone = Z + B.head; b.lit = 0.4; b.push(0, dy + CHIN * (1 - H), dz, 0, [W, H, 1]);
   b.warp = v => { // each head once more its own: nose, ears, chin
     const n = Math.exp(-((v.x / 0.03) ** 2) - ((v.y - h.nose - 0.02) / 0.035) ** 2) * (v.z > h.lids[1] - 0.02 ? 1 : 0), e = Math.max(0, Math.min(1, (Math.abs(v.x) - 0.118) / 0.02)) * (v.y > h.nose - 0.08 && v.y < h.brow + 0.03 && Math.abs(v.z) < 0.085 ? 1 : 0); v.z += n * Math.max(0, v.z - h.lids[1]) * G[9] * 0.22; v.x *= 1 + n * G[8] * 0.2; v.x += Math.sign(v.x) * e * (Math.abs(v.x) - 0.118) * G[12] * 0.4; const c = Math.exp(-(((v.y - CHIN) / 0.03) ** 2)) * (v.z > 0.05 ? 1 : 0); v.z += c * G[1] * 0.008;
   };
@@ -68,9 +71,9 @@ export function buildFigure(l: Look): Build {
   const lift = G[7] * 0.004; b.warp = paint(h, l.f, G[6] * 0.12 + G[7] * 0.1, lift); b.add(l.brow ?? (l.f ? 'brow_b' : 'brow_a'), pal); if (l.scar) b.add('scar', pal); for (const m of l.marks ?? []) b.add(m, pal);
   const on = F ? { b: F, dy, dz, f: l.f } : undefined, hairOn = (n: string) => { b.warp = wear(h, HERS.has(n) ? 'w6' : 'm7', on, true); b.add(n, pal); }; if (l.beard) hairOn(l.beard); 
   const u = l.hat ? UNDER[l.hat] ?? 'trim' : 'all';
-  if (u === 'all') { if (l.hair !== 'hair_none') hairOn(l.hair); } else if (u === 'trim') hairOn((l.f && !['hair_bob', 'hair_bun', 'hair_ftail', 'hair_curly'].includes(l.hair)) || l.hair === 'hair_long' ? 'hair_underf' : 'hair_under');
+  if (u === 'all') { if (l.hair !== 'hair_none') hairOn(l.hat === 'h_hennin' ? 'hair_sleek' : l.hair); } else if (u === 'trim' && l.hair !== 'hair_none') hairOn((l.f && !['hair_bob', 'hair_bun', 'hair_ftail', 'hair_curly'].includes(l.hair)) || l.hair === 'hair_long' ? 'hair_underf' : 'hair_under');
   if (l.hat) { b.warp = wear(h, l.f ? 'sf' : 'sm', on); b.add(l.hat, hp); } b.warp = null; b.pop();
-  const bare = sl === 'roll', glove = sl === 'plate' ? 'iron' : sl === 'mail' ? 'leather' : 'skin', hand = glove === 'skin' ? pal : palette({ ...p, skin: glove === 'iron' ? 0x6a7078 : 0x7b4d2d }), th = lg === 'plate' ? 'lu_plate' : 'lu_hose';
+  b.lit = 0.6; const bare = sl === 'roll', glove = sl === 'plate' ? 'iron' : sl === 'mail' ? 'leather' : 'skin', hand = glove === 'skin' ? pal : palette({ ...p, skin: glove === 'iron' ? 0x6a7078 : 0x7b4d2d }), th = lg === 'plate' ? 'lu_plate' : 'lu_hose';
   for (const L of [false, true]) {
     const k = (n: string, w: Parameters<typeof limb>[1] | null, extra = 0, skip = -1, q = pal) => { b.warp = F && w ? limb(F, w, extra) : null; b.add(n, q, L, 0, F ? skip : -1); b.warp = null; };
     if (!F && l.f) b.push(L ? 0.026 : -0.026); b.bone = Z + (L ? B.armL : B.armR); k('au_' + sl, 'up', 0.004); b.bone = Z + (L ? B.foreL : B.foreR); k('af_' + sl, 'lo', 0.007, matNo(glove));

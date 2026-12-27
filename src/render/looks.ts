@@ -1,5 +1,5 @@
 /** What a person looks like today: body, age, calling and rank. */
-import { figure, type Look } from './figure.ts';
+import { chinOf, figure, type Look } from './figure.ts';
 import { mixC, shade } from './kit.ts';
 import { GR, OFF, type Slot } from '../sim/defs.ts';
 import { D, S, age, feats, topOff, FACES, type Person } from '../sim/game.ts';
@@ -13,9 +13,11 @@ const DRESS: Record<string, Kit> = {
 const YOUNG: Record<string, number> = { m3: 4, m8: 2, w3: 6, w8: 7 }, OLD: Record<string, number> = { m4: 3, m2: 8, w6: 3, w7: 8 };
 /** Which sculpted head: children share two young ones, and some faces only come, or change, with age. */
 function headOn(p: Person, a: number, hd: number): string { const s = p.f ? 'w' : 'm'; if (a < 14) return p.f ? (p.id % 2 ? 'w2' : 'w6') : 'm6'; const k = s + hd, turn = 52 + hash(p.id, 47) * 14; if (p.id !== S.me && a < 45 && k in YOUNG) hd = YOUNG[k]; else if (a > turn && k in OLD) hd = OLD[k]; return s + (hd + 1); }
+/** Which of the eight bodies; 0 is a child. The young have not filled out yet. */
+export function bodyOf(p: Person): number { const a = age(p); if (a < 14) return 0; const F = feats(p); return (p.f ? 5 : 1) + (a < 19 && F.bd > 1 && p.id !== S.me ? (F.id % 2 ? 0 : 1) : F.bd); }
 export interface LookOpt { armed?: boolean; bare?: boolean; best?: boolean }
 export function lookOf(p: Person, o: LookOpt = {}): Look {
-  const a = age(p), H = S.H[p.h], l = p.look, h = hash(p.id, 3), F = feats(p), old = l.g === undefined && p.id !== S.me, hi = old ? Math.floor(hash(p.id, 40) * (p.f ? 10 : 9)) : l.hair, HL = p.f ? FACES.HF : FACES.HM, tone = (c: number, i: number, k: number) => shade(c, (hash(p.id, i) - 0.5) * k), grey = Math.max(0, Math.min(1, (a - 40 - h * 8) / 24)), hc = mixC(p.id === S.me ? l.hc : tone(l.hc, 41, 0.07), 0xd8d2c8, grey), base: Look = { f: p.f, skin: p.id === S.me ? l.skin : tone(l.skin, 42, 0.05), hair: p.f || a < 48 || hash(p.id, 43) < 0.55 ? HL[hi % HL.length] : hash(p.id, 44) < 0.5 ? 'hair_bald' : 'hair_thin', hairC: hc, iris: l.iris, body: a < 14 ? 0 : (p.f ? 5 : 1) + (a < 19 && F.bd > 1 ? (F.id % 2 ? 0 : 1) : F.bd), head: headOn(p, a, F.hd), eyes: F.e % 5, brow: FACES.BROW[F.br % 7], g: a < 14 ? F.g.map((v, i) => (i === 9 || i === 8 ? v * 0.5 : v)) : F.g, outfit: 'tunic', c1: EARTH[Math.floor(h * 10)], c2: LINEN[Math.floor(hash(p.id, 4) * 5)], trim: p.st === 2 ? 0xe0b84a : 0xb89a62, team: H?.c1 ?? 0x8a3a3a, team2: H?.c2 ?? 0xf0e0b8 };
+  const a = age(p), H = S.H[p.h], l = p.look, h = hash(p.id, 3), F = feats(p), old = l.g === undefined && p.id !== S.me, hi = old ? Math.floor(hash(p.id, 40) * (p.f ? 10 : 9)) : l.hair, HL = p.f ? FACES.HF : FACES.HM, tone = (c: number, i: number, k: number) => shade(c, (hash(p.id, i) - 0.5) * k), grey = Math.max(0, Math.min(1, (a - 40 - h * 8) / 24)), hc = mixC(p.id === S.me ? l.hc : tone(l.hc, 41, 0.07), 0xd8d2c8, grey), base: Look = { f: p.f, skin: p.id === S.me ? l.skin : tone(l.skin, 42, 0.05), hair: p.f || a < 48 || hash(p.id, 43) < 0.55 ? HL[hi % HL.length] : hash(p.id, 44) < 0.5 ? 'hair_bald' : 'hair_thin', hairC: hc, iris: l.iris, body: bodyOf(p), head: headOn(p, a, F.hd), eyes: F.e % 5, brow: FACES.BROW[F.br % 7], g: a < 14 ? F.g.map((v, i) => (i === 9 || i === 8 ? v * 0.5 : v)) : F.g, outfit: 'tunic', c1: EARTH[Math.floor(h * 10)], c2: LINEN[Math.floor(hash(p.id, 4) * 5)], trim: p.st === 2 ? 0xe0b84a : 0xb89a62, team: H?.c1 ?? 0x8a3a3a, team2: H?.c2 ?? 0xf0e0b8 };
   { const x = FACES.MARK[F.x % 6]; if (x === 'scar') { if (a > 20) base.scar = true; } else if (x && !(x === 'bags' && a < 30)) base.marks = [x]; if (a > 62) base.marks = [...(base.marks ?? []).filter(m => m !== 'bags'), 'bags']; }
   if (!p.f && l.beard && a > 17) base.beard = FACES.BEARD[l.beard % 8] || undefined;
   if (p.id === S.me && a >= 16) { const e = D().eq, g = (s: Slot) => (e[s] ? GR[e[s]!] : undefined), b = g('body'), hd = g('head'), cl = g('cloak'); if (b) { base.outfit = b.m; base.c1 = b.c1 ?? base.c1; base.c2 = b.c2 ?? base.c2; if (b.id === 'plateg') base.metal = 0xd8b45a; } if (hd && !o.bare) { base.hat = hd.m; if (hd.c1) base.hatC = hd.c1; } if (topOff(p)?.kind === 'king' && !o.bare && !(hd?.df)) base.hat = 'h_crown'; if (cl) base.cloak = cl.m; if (o.armed) { const w = g('weapon'), s = g('shield'); if (w) base.weapon = w.m; if (s) base.shield = s.m; } return base; }
@@ -28,4 +30,6 @@ export function lookOf(p: Person, o: LookOpt = {}): Look {
 }
 export const sizeOf = (p: Person) => { const a = age(p); return a >= 17 ? (p.f ? 0.965 : 1) * (0.945 + hash(p.id, 9) * 0.11) : 0.46 + (a / 17) * 0.52; };
 export const headOf = (p: Person) => { const a = age(p); return a >= 15 ? 1 : 1.42 - (a / 15) * 0.4; };
+/** How high the chin and the top of the head are, standing. */
+export const chinUp = (p: Person) => chinOf(bodyOf(p)) * sizeOf(p), crownUp = (p: Person) => (chinOf(bodyOf(p)) + 0.4 * headOf(p)) * sizeOf(p);
 export const geoOf = (p: Person, o: LookOpt = {}) => figure(lookOf(p, o));

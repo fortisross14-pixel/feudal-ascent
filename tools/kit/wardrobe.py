@@ -128,7 +128,7 @@ def ring(q,r,y,h,mat,z=-.012,sz=1.02,n=20,rot=None): return q.lathe([(r-.012,-h/
 def dome(q,r,y,h,mat,n=20,z=-.012,sz=1.02,pt=0): return q.lathe([(r,0),(r*1.01,h*.18),(r*.94,h*.46),(r*.74,h*.76),(r*.42,h*.95),(.012+pt*.0,h)]+([(.004,h+pt)] if pt else []),mat,n,1,sz,c=(0,y,z),cap=False)
 def openface(q,top,bot,wd=.135,z=.03):
     b=q.bm; b.faces.ensure_lookup_table(); bmesh.ops.delete(b,geom=[f_ for f_ in b.faces[q.last:] if f_.calc_center_median().z>z and bot<f_.calc_center_median().y<top and abs(f_.calc_center_median().x)<wd],context='FACES'); return q
-q=hat('h_straw'); q.lathe([(.345,-.035),(.35,-.025),(.2,.02),(.188,.075),(.165,.13),(.08,.16),(.004,.165)],'hay',22,c=(0,T+.02,0),wob=.012); ring(q,.199,T+.052,.03,'team',0,1)
+q=hat('h_straw'); q.lathe([(.262,-.012),(.268,-.002),(.2,.026),(.188,.075),(.165,.13),(.08,.16),(.004,.165)],'hay',22,c=(0,T+.02,0),wob=.012); ring(q,.199,T+.052,.03,'team',0,1)
 q=hat('h_coif'); q.ell((0,1.545,-.014),(.187,.206,.194),'white',22,14); openface(q,1.66,1.2); q.tube([(-.16,1.46,.08),(-.1,1.375,.09),(0,1.352,.1),(.1,1.375,.09),(.16,1.46,.08)],.009,'white',5)
 q=hat('h_hood'); q.lathe([(.235,1.16,.17,-.005),(.225,1.25,.16,-.01),(.125,1.31,.11,-.02),(.11,1.34,.1,-.02)],'cloth',20,cap=False)
 rows=[]
@@ -159,7 +159,7 @@ q=hat('h_coifmail'); q.ell((0,1.545,-.012),(.193,.21,.2),'metal',22,14,half=-.3)
 b=q.bm; bmesh.ops.delete(b,geom=[f_ for f_ in b.faces if f_.calc_center_median().z>.1 and 1.38<f_.calc_center_median().y<1.63],context='FACES'); q.tube([(math.sin(a)*.158,1.515-math.cos(a)*-.125,.128+.03*abs(math.cos(a))) for a in [i/14*TAU for i in range(15)]],.014,'metal',6)
 q=hat('h_nasal'); dome(q,.2,T-.0,.235,'metal',18,pt=.02); ring(q,.208,T+.012,.036,'gold'); q.box((.034,.13,.02),(0,T-.045,.198),'metal',.007); 
 for a in (0,.785,1.57,2.356): q.sheet([[(math.sin(a)*math.sin(t)*.206,T+math.cos(t)*.24,math.cos(a)*math.sin(t)*.21-.012),(math.sin(a)*math.sin(t)*.206+math.cos(a)*.022,T+math.cos(t)*.24,math.cos(a)*math.sin(t)*.21-math.sin(a)*.022-.012)] for t in [-1.5+i*.3 for i in range(11)]],'iron',.008)
-q=hat('h_kettle'); q.lathe([(.295,-.02),(.3,-.01),(.205,.03),(.2,.1),(.16,.17),(.07,.205),(.004,.21)],'metal',22,c=(0,T+.012,-.005)); ring(q,.21,T+.055,.028,'leather',-.005,1); q.tube([(-.18,1.58,.02),(-.13,1.4,.08),(0,1.35,.1),(.13,1.4,.08),(.18,1.58,.02)],.009,'leather',5)
+q=hat('h_kettle'); q.lathe([(.262,-.012),(.267,-.002),(.205,.03),(.2,.1),(.16,.17),(.07,.205),(.004,.21)],'metal',22,c=(0,T+.012,-.005)); ring(q,.21,T+.055,.028,'leather',-.005,1); q.tube([(-.18,1.58,.02),(-.13,1.4,.08),(0,1.35,.1),(.13,1.4,.08),(.18,1.58,.02)],.009,'leather',5)
 q=hat('h_great'); q.lathe([(.165,1.34),(.185,1.36),(.205,1.5),(.207,1.66),(.185,1.755),(.11,1.785),(.004,1.79)],'metal',16,1,1.06); q.box((.29,.026,.03),(0,1.565,.21),'dark',.005); q.box((.034,.36,.018),(0,1.53,.222),'gold',.006); q.box((.31,.026,.018),(0,1.594,.214),'gold',.005,rot=None)
 for x in (-.05,-.085,.05,.085):
     for y in (1.41,1.445,1.48): q.ell((x,y,.2),(.009,.009,.012),'dark',5,4)
