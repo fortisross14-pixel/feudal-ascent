@@ -33,11 +33,13 @@ const STD = { sh: [0.195, 1.2, 0], el: [0.245, 0.98, -0.004], wr: [0.262, 0.8, 0
 const thick = { up: [0.058, 0.055, 0.047], lo: [0.046, 0.042, 0.035], th: [0.083, 0.072, 0.056], sh: [0.055, 0.056, 0.036] };
 export function limb(b: BodyFit, k: 'up' | 'lo' | 'th' | 'sh', extra = 0): Warp {
   const [p, q] = ({ up: ['sh', 'el'], lo: ['el', 'wr'], th: ['hip', 'kn'], sh: ['kn', 'an'] } as const)[k], A = axes(STD[p], STD[q]), B = axes(b.J[p], b.J[q]), a = STD[p], c = b.J[p], arm = k === 'up' || k === 'lo', rows = arm ? Z.AR : Z.LR, n = arm ? Z.AA : Z.LA, S = thick[k];
+  // both halves of an arm share one round elbow, the forearm just inside the sleeve, so neither cuts through the other
+  let E = 0; if (arm) for (let i = 0; i < 8; i++) E += (ring(b.up, rows, n, 1, i * 0.7854) + ring(b.lo, rows, n, 0, i * 0.7854)) / 16;
   return v => {
     const x = v.x - a[0], y = v.y - a[1], z = v.z - a[2], t = (x * A.D[0] + y * A.D[1] + z * A.D[2]) / A.l, u = x * A.U[0] + y * A.U[1] + z * A.U[2], w = x * A.W[0] + y * A.W[1] + z * A.W[2], r = Math.hypot(u, w), th = Math.atan2(w, u), tc = cl(t, 0, 1);
     if (k === 'sh' && v.y < 0.1) { const j = b.J.an, s = cl(ring(b.sh, rows, n, 1, 0) / 0.036, 1, 1.35); v.set(j[0] + (v.x - 0.097) * s, v.y * 0.9, j[2] + v.z * (0.6 + 0.4 * s) + 0.004); return; }
-    const rs = tc < 0.5 ? S[0] + (S[1] - S[0]) * tc * 2 : S[1] + (S[2] - S[1]) * (tc * 2 - 1), rb = ring(b[k], rows, n, tc, th), g = rb / rs, e = t < 0 ? t * A.l * g : t > 1 ? B.l + (t - 1) * A.l * g : t * B.l, R = t < 0 || t > 1 ? r * g : r < rs * 0.8 ? r * g : rb + (r - rs) + extra + (k === 'up' ? 0.007 * st(0.7, 0.92, t) : k === 'lo' ? -0.009 * (1 - st(0.02, 0.3, t)) : 0);
-    const o = Math.cos(th) * R * (k === 'up' && t > 1.002 ? 0.6 : 1), m = Math.sin(th) * R * (k === 'up' && t > 1.002 ? 0.6 : 1); v.set(c[0] + B.D[0] * e + B.U[0] * o + B.W[0] * m, c[1] + B.D[1] * e + B.U[1] * o + B.W[1] * m, c[2] + B.D[2] * e + B.U[2] * o + B.W[2] * m);
+    const rs = tc < 0.5 ? S[0] + (S[1] - S[0]) * tc * 2 : S[1] + (S[2] - S[1]) * (tc * 2 - 1), rb = ring(b[k], rows, n, tc, th), g = rb / rs, e = t < 0 ? t * A.l * g : t > 1 ? B.l + (t - 1) * A.l * g : t * B.l, R0 = t < 0 || t > 1 ? r * g : r < rs * 0.8 ? r * g : rb + (r - rs) + extra, m0 = k === 'up' ? st(0.6, 0.97, t) : k === 'lo' ? 1 - st(0, 0.34, t) : 0, R = m0 ? R0 + (r / rs * (E + extra) * (k === 'up' ? 1 : 0.87) - R0) * m0 : R0;
+    const o = Math.cos(th) * R, m = Math.sin(th) * R; v.set(c[0] + B.D[0] * e + B.U[0] * o + B.W[0] * m, c[1] + B.D[1] * e + B.U[1] * o + B.W[1] * m, c[2] + B.D[2] * e + B.U[2] * o + B.W[2] * m);
   };
 }
 /** Where a thing held in the right hand, or a shield on the left arm, moves to. */
