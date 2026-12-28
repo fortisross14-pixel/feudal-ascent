@@ -7,6 +7,7 @@ import { EK, mineE, offers, todo } from '../sim/errands.ts';
 import * as A from '../sim/arcs.ts';
 import { MENTORS } from '../sim/tales.ts';
 import { orders } from '../sim/orders.ts';
+import { deals, holds, isGood, nameOf } from '../sim/craft.ts';
 import { idOf, planOf, progressOf, projs, stepOf } from '../sim/plans.ts';
 import { app, cardOpen, hud, toast } from './shell.ts';
 import { snd } from '../audio.ts';
@@ -49,9 +50,15 @@ function ofArc(a: A.Arc): Step | null { const s = A.stageOf(a), x = A.ctx(a), t 
 function ofOrder(id: number): Step | null { const o = orders().find(o => o.id === id); return o ? { n: `Finish ${o.what}`, d: `${o.done} of ${o.n} done. ${Math.max(0, o.till - S.day)} days left.`, i: 'quill', f: o.done / o.n, aim: o.p === me().at ? { b: o.b, spot: 'work', ui: '#sheet [data-a=order],#sheet [data-a=dowork]' } : { out: 1 }, key: 'o' + id } : null; }
 function ofPlan(id: string): Step | null { const p = projs().find(p => idOf(p) === id && !p.p), q = p && planOf(p), s = q && stepOf(q); return s ? { n: s.t, d: `${q.n}. ${s.how ?? ''}`, i: q.i, f: progressOf(q), aim: aimOf(s.aim), key: 'p:' + id } : null; }
 const ofPin = (p: number): Step | null => (p === me().at || !S.L[p] ? null : { n: `Travel to ${S.L[p].n}`, d: `${G.span(G.roadH(p))} by road.`, i: S.L[p].t, f: 0, aim: { out: 1 }, key: 'go:' + p });
+/** A contract: find the goods, then bring them. */
+function ofDeal(id: number): Step | null { const q = deals().find(d => d.id === id); if (!q) return null; const have = holds(q.k, !!q.fine), full = have >= q.n, B = G.bldsOf(me().at), b = (['market', 'docks', 'guild', 'tavern', 'infirmary'] as Bld[]).find(x => B.includes(x)); return { n: full ? `Deliver ${q.n} ${nameOf(q.k).toLowerCase()}` : `Find ${q.n - have} more ${nameOf(q.k).toLowerCase()}`, d: `${q.p === me().at ? 'Wanted here' : `Wanted in ${S.L[q.p].n}`}. ${Math.max(0, q.till - S.day)} days left.`, i: 'scroll', f: Math.min(1, have / q.n), aim: full ? (q.p === me().at ? { b, spot: 'host', ui: '#sheet [data-a=deals]' } : { out: 1 }) : isGood(q.k) ? { b, spot: 'buy', ui: '#sheet [data-a=trade]' } : {}, key: 'd' + id }; }
+/** Money owed to a friend. */
+function ofDebt(i: number): Step | null { const o = D().owe?.find(x => x.p === i), p = live(i); return o && p ? { n: `Pay ${p.n} back`, d: `${o.c} crowns, due in ${Math.max(0, o.d - S.day)} days.`, i: 'debt', f: Math.min(1, D().coin / o.c), aim: p.at === me().at ? { p: i, ui: '#sheet [data-a=payback]' } : { out: 1 }, key: 'b' + i } : null; }
+/** Money somebody would rather you forgot. */
+function ofClaim(i: number): Step | null { const c = D().bad?.find(x => x.p === i), p = live(i); return c && p ? { n: `Get your money from ${p.n}`, d: `${c.c} crowns.`, i: 'i_purse', f: 0.3, aim: p.at === me().at ? { p: i, ui: '#sheet [data-a=dun]' } : { out: 1 }, key: 'u' + i } : null; }
 /** What you chose to follow, or failing that whatever is most pressing. */
 function thread(): Step | null {
-  const t = D().track; if (t) { const s = t.startsWith('arc:') ? (a => (a ? ofArc(a) : null))(A.arcs().find(a => a.id === t.slice(4))) : t[0] === 'e' && mineE().some(e => 'e' + e.id === t) ? ofErrand() : t[0] === 'o' ? ofOrder(+t.slice(1)) : t.startsWith('p:') ? ofPlan(t.slice(2)) : t.startsWith('go:') ? ofPin(+t.slice(3)) : null; if (s) return s; }
+  const t = D().track; if (t === 'none') return null; if (t) { const s = /^d\d/.test(t) ? ofDeal(+t.slice(1)) : /^b\d/.test(t) ? ofDebt(+t.slice(1)) : /^u\d/.test(t) ? ofClaim(+t.slice(1)) : t.startsWith('arc:') ? (a => (a ? ofArc(a) : null))(A.arcs().find(a => a.id === t.slice(4))) : t[0] === 'e' && mineE().some(e => 'e' + e.id === t) ? ofErrand() : t[0] === 'o' ? ofOrder(+t.slice(1)) : t.startsWith('p:') ? ofPlan(t.slice(2)) : t.startsWith('go:') ? ofPin(+t.slice(3)) : null; if (s) return s; }
   const a = A.accepted()[0]; if (a) { const s = ofArc(a); if (s) return s; } if (mineE().length) return ofErrand(); if (orders().length) return ofOrder(orders()[0].id); for (const p of projs()) { const s = ofPlan(idOf(p)); if (s) return s; } return null;
 }
 let memo = { k: '', v: null as Step | null };

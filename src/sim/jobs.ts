@@ -1,6 +1,6 @@
 /** The ladder of each trade: what a job asks, what you have done, and which guild you belong to. */
 import { BN, FAMS, JOBS, LVSK, LVT, RANKS, SI, SK, rankOf, type Bld, type Fam, type Job, type Need } from './defs.ts';
-import { S, base, bldsOf, can, charm, keeperOf, like, me, pay, say, strOf, trust, type Act, type Person, type R } from './game.ts';
+import { S, base, bldsOf, can, charm, keeperOf, like, lordOf, me, pay, say, strOf, trust, type Act, type Person, type R } from './game.ts';
 /** One line of what a job asks. f: how far along, 0 to 1. */
 export interface Ask { t: string; ok: boolean; f: number; how?: string }
 export const shifts = (id: string) => S.D.jobs?.[id] ?? 0;
@@ -20,6 +20,7 @@ function need(q: Need, j: Job, K: Person | undefined): Ask | null {
     case 'sk': { const v = base(me(), q.s); return { t: `${SK[q.s].n} ${q.v}`, ok: v >= q.v, f: of(v, q.v), how: `Yours is ${Math.floor(v)}. Take a lesson` }; }
     case 'own': { const ok = q.id.some(i => S.D.inv.includes(i)) || (q.id.includes('psalter') && Object.keys(S.D.bag ?? {}).some(i => i.startsWith('b_'))); return { t: `Own ${q.n}`, ok, f: ok ? 1 : 0, how: 'Look in the shops' }; }
     case 'horse': return { t: 'Own a horse', ok: !!S.D.eq.horse, f: S.D.eq.horse ? 1 : 0, how: 'Stables sell them' };
+    case 'lord': { const L = lordOf(S.L[me().at]); return L && L.id !== S.me ? { t: `Be known to ${L.n}, who rules here`, ok: L.rel >= q.v, f: of(L.rel, q.v), how: `Friendship ${Math.round(L.rel)} of ${q.v}` } : null; }
     case 'guild': return { t: `Belong to the ${FAMS[j.fam].guild}`, ok: inGuild(j.fam), f: inGuild(j.fam) ? 1 : 0, how: `Ask at the ${GUILDB[j.fam]!.map(b => BN[b].toLowerCase()).join(' or ')}` };
   }
 }
@@ -35,7 +36,7 @@ export const missing = (j: Job): string => { if (open(j)) return ''; const l = a
 /** The next rung of a trade, wherever it is. */
 export const nextIn = (fam: Fam) => JOBS.filter(j => j.fam === fam && !open(j)).sort((a, b) => a.lv - b.lv)[0];
 export const myLevel = (fam: Fam) => JOBS.reduce((a, j) => (j.fam === fam && shifts(j.id) ? Math.max(a, j.lv) : a), 0);
-/** Give somebody the years they must already have put in, judging by their skill. */
+/** Give somebody the years they must already have put in, judging by their skill. Never enough for the fifth level: that one is always earned. */
 export function credit() { const c: Record<string, number> = {}, m = me(), r = S.D.routine?.t === 'job' ? S.D.routine.id : undefined; for (const j of JOBS) if (j.lv < 4 && m.sk[SI[j.s]] >= LVSK[j.lv + 1]) c[j.id] = LVT[j.lv + 1]; if (r) c[r] = Math.max(1, c[r] ?? 0); S.D.jobs = c; }
 /** Guilds take you in where their people work. */
 export function guildActs(b: Bld): Act[] {

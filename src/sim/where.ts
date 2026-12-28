@@ -2,7 +2,7 @@
 import type { Bld } from './defs.ts';
 import { hash } from './rng.ts';
 import { postAt } from './lots.ts';
-import { KEEP, S, SE, age, bldsOf, homeHere, lordOf, me, mine, people, topOff, type Person } from './game.ts';
+import { KEEP, S, SE, age, bldsOf, homeHere, lodging, lordOf, me, mine, people, topOff, type Person } from './game.ts';
 /** When a house shuts its door. The rest never quite close. */
 const SHUT: Partial<Record<Bld, number>> = { market: 21, tailor: 21, smithy: 21, workshop: 21, guild: 21, bank: 21, hall: 21, library: 21, farm: 21, mill: 21, docks: 21, mine: 21, smelter: 21, furnisher: 21, outfitter: 21, stables: 21, court: 21, chapel: 21, cathedral: 21, yard: 21 };
 export const shutAt = (b: string) => SHUT[b as Bld] ?? 99;
@@ -27,10 +27,10 @@ export const postOf = (p: Person): Bld | undefined => { for (const [b, id] of po
 export const waiting = { v: new Set<number>() };
 /** A building, 'home' (your own house), 'h:' and a family, or 'street'. */
 export function whereIs(p: Person): string {
-  const t = S.D.hr, B = bldsOf(p.at), post = postOf(p), q = part(t), r = hash(p.id, S.day * 5 + q), r2 = hash(p.id, S.day * 7 + q + 3), own = (mine(p) || p.id === me().sp) && homeHere() && homeHere()!.p === p.at ? 'home' : '', home = own || (mine(p) || p.id === me().sp ? 'street' : 'h:' + p.h), inn = B.includes('tavern') ? 'tavern' : 'street';
+  const t = S.D.hr, B = bldsOf(p.at), post = postOf(p), q = part(t), r = hash(p.id, S.day * 5 + q), r2 = hash(p.id, S.day * 7 + q + 3), wife = p.id === me().sp && S.D.nest !== -1, let_ = p.at === me().at ? lodging() : undefined, own = (mine(p) || wife) && homeHere() && homeHere()!.p === p.at ? 'home' : wife && let_ ? (let_.k ? 'let' : 'room') : '', home = own || (mine(p) || wife ? 'street' : 'h:' + p.h), inn = B.includes('tavern') ? 'tavern' : 'street';
   if (t >= 7 && t < 19 && postAt(p)) return 'street'; if (post && isOpen(post, t)) return post; if (waiting.v.has(p.id) && !own) return 'street'; if (q === 4) return r < 0.07 && age(p) > 20 ? inn : home;
   if (age(p) < 14) return q < 3 && age(p) > 4 && r < 0.62 ? 'street' : home; if (q === 3) return r < 0.34 && age(p) > 16 ? inn : r < 0.5 ? 'street' : home;
-  const work = B.filter(b => (KEEP[b] ?? []).includes(p.role) && isOpen(b, t)), noble = p.st === 2 && B.includes('court'); if (own) return r < 0.5 ? 'home' : 'street'; if (noble) return r < 0.55 ? 'court' : r < 0.85 ? 'street' : home;
+  const work = B.filter(b => (KEEP[b] ?? []).includes(p.role) && isOpen(b, t)), noble = p.st === 2 && B.includes('court'); if (own) return r < 0.5 ? own : 'street'; if (noble) return r < 0.55 ? 'court' : r < 0.85 ? 'street' : home;
   if (work.length && r < 0.36) return work[Math.floor(r2 * work.length)]; if (r < 0.8) return 'street'; if (r < 0.89) return q > 0 || r < 0.84 ? inn : home; if (r < 0.93) { const c = B.find(b => b === 'chapel' || b === 'cathedral'); if (c) return c; } return r < 0.96 && B.includes('market') ? 'market' : home;
 }
 /** Everybody in one house or in the street, right now. */

@@ -1,7 +1,7 @@
 /** Why go anywhere: one thing only each place does for you, hidden spots along the roads, rumours, and how risky a road is. */
 import { GOODS, PLACES, ROADS, SI, SK, type Bld, type Good, type Skill } from './defs.ts';
 import { chance, clamp, ri } from './rng.ts';
-import { S, SE, age, bldsOf, bump, can, earn, fame, heal, here, learn, like, me, nearBy, pay, roadLen, say, spend, sway, type Act, type R } from './game.ts';
+import { S, SE, age, bldsOf, bump, can, earn, fame, heal, here, learn, like, me, nearBy, palOf, pay, roadLen, say, spend, sway, type Act, type R } from './game.ts';
 import { tk, tless } from './tech.ts';
 export interface Sig { n: string; d: string; b: Bld; i: string; c: number; h: number; s?: Skill; fame?: number; inf?: number; hp?: number; co?: number; coin?: number; g?: [Good, number]; pals?: number; t: string }
 const G_ = (n: string, b: Bld, i: string, c: number, h: number, d: string, t: string, x: Partial<Sig>): Sig => ({ n, b, i, c, h, d, t, ...x });
@@ -64,7 +64,7 @@ export const seenAt = (p: number) => { const D = S.D, s = (D.seen ??= {}); if (s
 export const visited = () => Object.keys((S.D.seen ??= { [me().at]: S.day })).length;
 /** Chance of trouble on the way, before luck has its say. */
 export const riskTo = (to: number, esc = false) => riskRaw(to, esc) * (S.D.calm ? 0.35 : 1);
-const riskRaw = (to: number, esc = false) => { const w = wayTo(me().at, to), wild = w.some(p => S.L[p].ev?.t === 'bandits' || S.L[p].war > SE()); return clamp(0.2 * (wild ? 2.5 : 1) * (S.D.men > 8 ? 0.3 : 1) * tless('amb') * (esc ? 0.12 : 1), 0, 0.6); };
+const riskRaw = (to: number, esc = false) => { const w = wayTo(me().at, to), wild = w.some(p => S.L[p].ev?.t === 'bandits' || S.L[p].war > SE()); return clamp(0.2 * (wild ? 2.5 : 1) * (S.D.men > 8 ? 0.3 : 1) * tless('amb') * (palOf() ? 0.3 : 1) * (esc ? 0.12 : 1), 0, 0.6); };
 export const riskW = (r: number): [string, string] => (r < 0.05 ? ['Safe', 'good'] : r < 0.14 ? ['Calm', 'good'] : r < 0.26 ? ['Risky', 'mid'] : ['Dangerous', 'bad']);
 export const escort = (h: number) => Math.round(5 + h * 1.8);
 /** Food for the road: one piece for every six hours. */
