@@ -4,6 +4,7 @@ import { answer, nextCard } from '../src/sim/events.ts';
 import { autoBattle, autoDuel, autoTalk, joustOver, tilt } from '../src/sim/fights.ts';
 import { BIZ, BZ, GR, JOBS, LESSONS, OFF, ROOMS, SI, SKILLS, TRACKS, type Skill } from '../src/sim/defs.ts';
 import { guildActs, open } from '../src/sim/jobs.ts';
+import * as Q from '../src/sim/loops.ts';
 import { chance, pick, rf, rnd } from '../src/sim/rng.ts';
 export const tally: Record<string, number> = {}; const T = (k: string) => (tally[k] = (tally[k] ?? 0) + 1);
 export function settle(r: G.R | void, depth = 0): void {
@@ -14,6 +15,25 @@ export function settle(r: G.R | void, depth = 0): void {
 export function drain() { let c, n = 0; while (!G.S.over && (c = nextCard()) && n++ < 30) { T('ev ' + c.ev.id); const o = c.card.ch.filter(x => !x.no); if (!o.length) throw new Error('no way out of ' + c.ev.id); settle(answer(c.ev, chance(0.65) ? o[0] : pick(o))); } }
 const go = (a: G.Act[] , id: string) => { const x = a.find(q => q.id === id && !q.no); if (!x) return false; T('act ' + id.split(':')[0]); settle(x.run()); drain(); return true; };
 /** Buy ground, put up yards, work them, and take people on. The tools are paid for as if somebody had been to the city. */
+/** One undertaking a season, a move, a gift, and somebody in the way. */
+export function loop() {
+  const d = G.D(); if (d.tut !== undefined) return; if (Q.doneNow()) T('season done'); if (d.due) { const q = d.due; T(`${q.k} ${q.win ? 'won' : 'lost'}`); T(`tier ${q.t} ${q.win ? 'won' : 'lost'}${q.late ? ' late' : ''}`); const h = !Q.rideNo() && chance(0.3) ? 'carry' : d.coin > 300 && chance(0.5) ? 'share' : 'keep'; T('settle ' + h); settle(Q.settle(h)); }
+  if (!d.season && G.dayOf() < 4) { const l = Q.season3(); if (!l.length) T('NOTHING ON OFFER'); else { const o = pick(l), bet = chance(0.4) && d.pre >= Q.stakeOf(o); T(`take ${o.k}${bet ? ' staked' : ''}`); if (chance(0.15) && d.pre >= Q.TERMS && Q.others().length) { settle(Q.begin_u(pick(Q.others()), false, true)); T('own terms'); } else settle(Q.begin_u(o, bet)); } }
+  const s = d.season; if (s?.riv && s.riv.v / s.need > Q.progress() / s.need && chance(0.3)) { const a = Q.rivalActs().filter(a => !a.no); if (a.length) { const x = pick(a); T(x.id); settle(x.run()); drain(); } }
+  if (chance(0.12)) { const a = Q.moveActs().filter(a => !a.no); if (a.length) { const x = pick(a); T(x.id); settle(x.run()); } }
+  if (chance(0.15)) { const g = (Object.keys(Q.GIFTS) as Q.Gift[]).filter(g => !Q.gave(g) && !Q.giftNo(g) && Q.GIFTS[g].ok?.(G.here()) !== false); if (g.length && d.coin > Q.giftCost().c * 1.4) { const x = pick(g); settle(Q.give(x)); T('gift ' + x); } }
+  if (chance(0.15) && d.coin > Q.workCost().c * 1.3) { const g = Q.gifts().filter(g => !Q.spread(g) && !Q.workNo(g)); if (g.length) { settle(Q.carryOut(pick(g))); T('kingdom work'); } }
+  if (chance(0.1)) for (const j of JOBS) { const a = Q.introAct(j); if (a && !a.no && G.bldsOf(G.me().at).includes(j.b)) { settle(a.run()); T('intro'); break; } }
+}
+/** What this one is meant to be doing this season, if it is something other than work. */
+function towards(): boolean {
+  const d = G.D(), s = d.season; if (!s || chance(0.35)) return false; const B = G.bldsOf(G.me().at);
+  if (s.k === 'learn') { for (const b of B) for (const a of G.acts(b)) if (a.id === 'les:' + s.a && !a.no) return go([a], a.id); } if (s.k === 'folk') { const p = G.nearBy().filter(p => G.age(p) > 16 && !d.did['talk' + p.id]); if (p.length) return go(G.personActs(pick(p)), 'talk'); }
+  if (s.k === 'fight') for (const b of B) for (const a of G.acts(b)) if (['fists', 'bounty'].includes(a.id) && !a.no) return go([a], a.id); if (s.k === 'work') { const j = JOBS.filter(j => j.fam === s.a && B.includes(j.b) && open(j) && G.isOpen(j.b)).sort((a, b) => G.jobPay(b) - G.jobPay(a))[0]; if (j && d.hr <= 18) { press(); settle(G.work(j.id, 2)); drain(); return true; } }
+  if (s.k === 'home' && G.homeHere() && !d.did.table) { const e = G.meals('hearth').find(x => !x.no); if (e) { settle(e.run()); return true; } } return false;
+}
+/** A steady hand presses on once or twice, and slips now and then. */
+const press = () => { const p = G.D().need[0] > 45 ? pick([0, 1, 1, 2, 3]) : 0; Q.flow.p = p; Q.flow.bust = p && chance(0.12 + p * 0.1) ? 1 : 0; if (p) G.D().need[0] = Math.max(0, G.D().need[0] - Q.TIRE * p); T(p ? (Q.flow.bust ? 'pressed, slipped' : 'pressed ' + p) : 'stopped'); };
 function land() {
   const d = G.D(), pl = G.here(); if (!chance(0.25)) return; const mine = G.lotsIn(pl.id), spare = mine.find(l => l.a.some(a => !a));
   if (!spare && (d.homes.length || chance(0.3))) { const n = G.sizesOf(pl.id).findIndex((_, n) => !G.lotOf(n)); if (n >= 0 && d.coin > G.lotPrice(n) * 1.8 + 60) { settle(G.buyLot(n)); T('lot'); } }
@@ -33,7 +53,7 @@ export function season() {
     const h = G.homeHere(); if (h && chance(0.12)) { if (h.rooms.length >= h.w * h.h - 1 && h.plot < 3 && !G.noGrow(h) && d().coin > G.matCost(G.houseMats(h.plot + 1, h.plot)) * 1.6) { G.buyMats(G.short(G.houseMats(h.plot + 1, h.plot))); G.enlarge(h); T('enlarge'); } const r = ROOMS.filter(r => { if (!r.price || d().coin < r.price * 2 + 30) return false; G.putKit('r:' + r.id, 1); const ok = !G.canBuild(h, r.id); G.putKit('r:' + r.id, -1); return ok; }); if (r.length) { const q = pick(r); G.pay(q.price); G.putKit('r:' + q.id, 1); out: for (let y = 0; y < h.h; y++) for (let x = 0; x < h.w; x++) if (G.free(h, x, y, q.w)) { settle(G.build(h, q.id, x, y)); T('room ' + q.id); break out; } } const i = Math.floor(rnd() * h.rooms.length); if (d().coin > G.upCost(h.rooms[i]) * 4) G.upgrade(h, i); go(G.roomActs(h, i), 'feast'); }
     if (chance(0.1)) { const g = B.flatMap(b => (b === 'homes' ? [] : G.stock(b).gear)).filter(g => G.usable(g) && !G.barred(g) && d().coin > g.price * 2.2 && (g.slot === 'tool' || !d().eq[g.slot] || GR[d().eq[g.slot]!].tier < g.tier) && !d().inv.includes(g.id)); if (g.length) { const x = pick(g); G.buyGear(x.id); T('gear ' + x.id); } }
     for (const b of B) for (const id of G.holdings(b)) if (BZ[id].at.includes(pl.t) && d().coin > G.bizPrice(id) * 1.25 && chance(0.4)) go(G.acts(b), 'biz:' + id); for (const b of d().biz) if (d().coin > 3 * BZ[b.k].price * (0.55 + b.lv * 0.3)) settle(G.ownBiz(b.id)[0].no ? undefined : G.ownBiz(b.id)[0].run());
-    land();
+    land(); loop(); if (d().hr <= 18 && d().need[0] >= 12 && towards()) continue;
     if (m().sp < 0 && chance(0.5)) { const c = G.nearBy().filter(p => p.f !== m().f && G.maySpouse(m(), p) && G.age(p) < 42).sort((a, b) => b.love - a.love || b.st - a.st)[0]; if (c) { if (c.love > 62) { T('propose'); go(G.personActs(c), 'propose'); } else { const A = G.personActs(c); if (!go(A, 'talk') && !go(A, 'court') && !go(A, 'gift')) settle(G.sleep('bed')); if (chance(0.5)) go(G.personActs(c), 'court'); } continue; } }
     if (chance(0.15)) { const k = G.people().filter(p => G.mine(p) && p.id !== m().id && p.sp < 0 && G.age(p) >= 18 && p.role !== 'monk'); if (k.length) { const c = pick(k), l = G.suitors(c).filter(x => x.goal < 160); if (l.length) { T('match'); settle(G.matchScene(c, l[0].p, 0)); drain(); } } }
     if (chance(0.3)) for (const o of G.S.O) if (o.who < 0 && o.k === m().k) for (const p of [m(), ...G.people().filter(x => G.mine(x) && x.id !== m().id)]) if (!G.seekBlock(o, p)) { T('seek ' + o.kind); settle(G.seek(o, p)); drain(); break; }
@@ -44,13 +64,13 @@ export function season() {
     const mineY = G.lotsIn(pl.id).flatMap(l => G.yards(l).filter(y => !G.workNo(y.a)).map(y => ({ l, i: y.i, v: G.ownPay(l, y.i) }))).sort((a, b) => b.v - a.v)[0];
     const js = JOBS.filter(j => B.includes(j.b) && open(j) && G.isOpen(j.b)).map(j => ({ j, v: G.jobPay(j) + G.learnRate(m(), j.s, j.diff) * 1.6 + (j.tr && G.rk(m(), j.tr) >= 0 ? 3 : 0) })).sort((a, b) => b.v - a.v);
     if (chance(0.18) && d().coin > 40) { const l = B.flatMap(b => LESSONS[b] ?? []).filter(l => l[0] === js[0]?.j.s || l[0] === 'diplomacy'); if (l.length) { const q = pick(l); settle(G.lesson(q[0], q[1], q[2])); drain(); continue; } }
-    if (m().hp < 45 && chance(0.4)) settle(G.sleep('bed')); else if (mineY && d().hr <= 18 && d().need[0] >= 12 && mineY.v > (js[0] ? G.jobPay(js[0].j) : 0)) { settle(G.workOwn(mineY.l, mineY.i)); T('own work'); } else if (js.length && d().hr <= 18 && d().need[0] >= 12) settle(G.work(js[0].j.id)); else settle(G.sleep('bed')); drain();
+    if (m().hp < 45 && chance(0.4)) settle(G.sleep('bed')); else if (mineY && d().hr <= 18 && d().need[0] >= 12 && mineY.v > (js[0] ? G.jobPay(js[0].j) : 0)) { press(), settle(G.workOwn(mineY.l, mineY.i, 2)); T('own work'); } else if (js.length && d().hr <= 18 && d().need[0] >= 12) press(), settle(G.work(js[0].j.id, 2)); else settle(G.sleep('bed')); drain();
   }
 }
 if (process.argv[1]?.endsWith('bot.ts')) {
   const years = +(process.argv[2] ?? 60), seeds = +(process.argv[3] ?? 6); const t0 = Date.now();
   for (let s = 0; s < seeds; s++) {
-    const bg = G.BACK[s % 6]; G.begin({ n: 'Test', f: s % 2 === 1, k: s % 3, look: G.face(s % 3, s % 2 === 1), house: 'Tester', c1: 0x335577, c2: 0xffffff, ch: 'c_star', bg: bg.id, seed: 100 + s }); const line: string[] = [];
+    const bg = G.BACK[(s + +(process.env.S0 ?? 0)) % 6]; G.begin({ n: 'Test', f: s % 2 === 1, k: s % 3, look: G.face(s % 3, s % 2 === 1), house: 'Tester', c1: 0x335577, c2: 0xffffff, ch: 'c_star', bg: bg.id, seed: 100 + s + +(process.env.S0 ?? 0) }); G.D().tut = undefined; const line: string[] = [];
     for (let y = 0; y < years && !G.S.over; y++) { for (let q = 0; q < 4 && !G.S.over; q++) season(); if (y % 10 === 9 || G.S.over) { const m = G.me(), b = G.bestSkill(m); line.push(`y${y + 1} g${G.D().gen} age ${G.age(m)} hp${Math.round(m.hp)} coin ${G.fmt(G.D().coin)} worth ${G.fmt(G.worth())} ${b}:${Math.round(m.sk[SI[b]])} pre ${Math.round(G.D().pre)} inf ${Math.round(G.D().inf)} leg ${G.legit()} ${G.standing(m)} | kids ${m.kids.filter(k => G.live(k)).length} biz ${G.D().biz.map(b => b.k + b.lv).join(',')} yards ${G.allYards().map(y => y.a.k + y.a.lv + (y.a.w >= 0 ? '*' : '')).join(',')} (${Math.round(G.yardInc())}) rooms ${G.D().homes.map(h => h.rooms.length).join('+')} rank ${G.houseRank().i} men ${G.D().men} goals ${G.D().done.length}`); } }
     console.log(`\n## ${bg.id} ${G.S.over ? 'LINE ENDED' : ''}\n` + line.join('\n'));
     console.log('jobs', JSON.stringify(G.D().jobs), 'guilds', G.D().guilds?.join()); const off = G.S.O.filter(o => o.who >= 0 && G.S.P[o.who]?.h === G.D().h).map(o => o.kind); console.log('house holds', off.join(','), 'ppl', G.people().length, 'save kb', G.dump().length >> 10);

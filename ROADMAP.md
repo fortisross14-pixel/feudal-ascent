@@ -11,6 +11,7 @@ Each release is built, tested, and published on its own. Lives from every earlie
 | **3.4 Legacy and the look** | Decisions of office, plans before battle, an inheritance plan, names the family is remembered by, heirlooms, work yards that visibly grow, automatic checks before every publish. |
 | **3.5 Shops** | New clothes compared with what you wear, and a question before all of something is bought or sold. |
 | **3.6 Friends, foes and love** | Favours to ask of friends, insults and dirty tricks, ways to get a loan back, a marriage that needs care and notices everything, a Missions page with tracking, five levels in every trade with a new twist at each, and a map of the town you are in. |
+| **3.7 The season** | One undertaking a season, with a stake, a rival and a purse to keep, share or let ride. Stop or press on after good work. Moves, gifts to towns, letters of introduction. The design is in `docs/LOOPS.md`. |
 
 Left out on purpose: app stores, prices and trailers. They are not about the game itself.
 Needs people, not code: play-tests with strangers, and a listen on a real tablet.

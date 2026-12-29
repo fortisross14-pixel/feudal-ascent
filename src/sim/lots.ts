@@ -4,6 +4,7 @@ import { stocked } from './craft.ts';
 import { tk, tless } from './tech.ts';
 import { FAMS, JOB, PLACES, PLOTS, RANKS, RM, ROOMS, SK, rankOf, type Bld, type Job, type PType } from './defs.ts';
 import { clamp } from './rng.ts';
+import { gave } from './loops.ts';
 import { S, age, base, bldsOf, bump, can, earn, fame, fit, fmt, here, homeHere, jobPay, jobSkill, kin, learn, like, live, me, mine, nearBy, pay, people, postOf, residence, roadH, say, topOff, trust, work, type Act, type Area, type Home, type Lot, type Person, type Place, type R } from './game.ts';
 // ── what there is to build
 /** Timber, stone and iron. */
@@ -84,12 +85,12 @@ export const kits = () => (S.D.kits ??= {});
 export const hasKit = (k: string) => kits()[k] ?? 0;
 export const putKit = (k: string, n: number) => { const K = kits(); K[k] = (K[k] ?? 0) + n; if (K[k] <= 0) delete K[k]; };
 export const kitOf = (k: string) => (k[0] === 'r' ? { n: RM[k.slice(2)].n, price: RM[k.slice(2)].price, i: k.slice(2), d: RM[k.slice(2)].fx } : { n: WK[k.slice(2)].kit, price: WK[k.slice(2)].price, i: WK[k.slice(2)].i, d: `For a ${WK[k.slice(2)].n.toLowerCase()}` });
-export function buyKit(k: string): R { const q = kitOf(k); if (!bldsOf(me().at).includes(k[0] === 'r' ? 'furnisher' : 'outfitter')) return { t: 'Only sold in cities', bad: 1 }; if (!can(q.price)) return { t: `Needs ${q.price} crowns`, bad: 1 }; pay(q.price); putKit(k, 1); bump('kits'); return { t: k[0] === 'r' ? `${q.n}: the carter will bring it to your house` : `${q.n}, loaded on your cart`, i: q.i }; }
+export function buyKit(k: string): R { const q = kitOf(k); if (!bldsOf(me().at).includes(k[0] === 'r' ? 'furnisher' : 'outfitter') && !gave('hall')) return { t: 'Only sold in cities', bad: 1 }; if (!can(q.price)) return { t: `Needs ${q.price} crowns`, bad: 1 }; pay(q.price); putKit(k, 1); bump('kits'); return { t: k[0] === 'r' ? `${q.n}: the carter will bring it to your house` : `${q.n}, loaded on your cart`, i: q.i }; }
 export const roomSets = () => ROOMS.filter(r => r.price);
 /** The city you would reach soonest. */
 export const cityNear = () => { const L = S.L.filter(l => l.t === 'city'); return L.reduce((a, b) => (roadH(b.id) < roadH(a.id) ? b : a), L[0]); };
 export const inCity = () => here().t === 'city';
-export const soldIn = () => (inCity() ? 'Sold here in the city' : `Only sold in cities. ${cityNear().n} is nearest`);
+export const soldIn = () => (inCity() ? 'Sold here in the city' : gave('hall') ? 'Sold here, in your covered market' : `Only sold in cities. ${cityNear().n} is nearest`);
 // ── houses
 /** What a house costs from nothing: land, if you have none that fits, and everything it is built of. */
 export const houseMats = (plot: number, from = -1): Mats => HOUSEM[plot].map((v, i) => Math.max(0, v - (from < 0 ? 0 : Math.round(HOUSEM[from][i] * 0.8)))) as Mats;
@@ -114,7 +115,7 @@ export function settleIn(plot: number): R { let l = lotsIn(me().at).find(l => ro
 export const noWork = (w: Work, t: PType) => (w.not?.includes(t) ? 'No room for it inside city walls' : w.at && !w.at.includes(t) ? `Only in ${w.at.map(x => ({ city: 'cities', town: 'towns', abbey: 'abbeys', port: 'ports', mine: 'mining towns', fortress: 'fortresses', castle: 'castle towns', village: 'villages' })[x]).join(', ').replace(/, ([^,]*)$/, ' and $1')}` : '');
 export function buildWork(l: Lot, i: number, k: string): R { const w = WK[k], no = noWork(w, S.L[l.p].t); if (no) return { t: no, bad: 1 }; if (l.r) return { t: 'This ground is only rented', bad: 1 }; if (l.a[i]) return { t: 'Something stands there', bad: 1 }; if (!hasKit('w:' + k)) return { t: `Needs ${w.kit.toLowerCase()}. ${soldIn()}`, bad: 1 }; if (!hasMats(w.m)) return { t: `Needs ${matText(short(w.m))}`, bad: 1 }; use(w.m); putKit('w:' + k, -1); l.a[i] = { k, lv: 1, w: -1, last: 0 }; if (!S.D.stat.yard) say(`Your first ${w.n.toLowerCase()} opens at ${S.L[l.p].n}.`, 'coin', { me: 1, big: 1 }); bump('yard'); fame(3); return { t: `Your ${w.n.toLowerCase()} is ready to work`, i: w.i, go: 'raise' }; }
 export const growCost = (a: Area) => Math.round((WK[a.k].price * [0, 2, 6, 16][a.lv]) / 5) * 5, growMats = (a: Area): Mats => WK[a.k].m.map(v => v * (a.lv + 1)) as Mats;
-export function grow(l: Lot, i: number): R { const a = l.a[i]!, c = growCost(a), m = growMats(a); if (l.r) return { t: 'Buy the land first', bad: 1 }; if (a.lv >= 4) return { t: 'As fine as it gets', bad: 1 }; if (!can(c)) return { t: `Needs ${c} crowns`, bad: 1 }; if (!hasMats(m)) return { t: `Needs ${matText(short(m))}`, bad: 1 }; pay(c); use(m); a.lv++; fame(3 * a.lv); return { t: `A ${LVN[a.lv].toLowerCase()} ${WK[a.k].n.toLowerCase()} now`, i: 'up', go: 'raise' }; }
+export function grow(l: Lot, i: number): R { const a = l.a[i]!, c = growCost(a), m = growMats(a); if (l.r) return { t: 'Buy the land first', bad: 1 }; if (a.lv >= 4) return { t: 'As fine as it gets', bad: 1 }; if (!can(c)) return { t: `Needs ${c} crowns`, bad: 1 }; if (!hasMats(m)) return { t: `Needs ${matText(short(m))}`, bad: 1 }; pay(c); use(m); a.lv++; bump('grown'); fame(3 * a.lv); return { t: `A ${LVN[a.lv].toLowerCase()} ${WK[a.k].n.toLowerCase()} now`, i: 'up', go: 'raise' }; }
 /** Take it down. The tools go back on the cart, and half the stone and timber with them. */
 export function clearArea(l: Lot, i: number): R { if (l.r) return leave(l); const a = l.a[i]!, w = WK[a.k]; putKit('w:' + a.k, 1); const s = stockM(); w.m.forEach((v, q) => (s[q] += Math.round(v * a.lv * 0.5))); l.a[i] = null; return { t: `${w.n} taken down`, i: 'trash', go: 'raise' }; }
 /** How much better than a day under somebody else's roof. */
@@ -164,4 +165,4 @@ export function settleOld() {
   const TO: Record<string, [string, number]> = { land: ['field', 220], shop: ['stall', 380], forge: ['forge', 620], tavern: ['ale', 1200] }; for (const b of [...D.biz]) { const t = TO[b.k]; if (!t) continue; D.biz.splice(D.biz.indexOf(b), 1); const l = take(b.p, 1), k = t[0] === 'field' && S.L[b.p].t === 'city' ? 'stall' : t[0]; if (l) l.a[room(l, 1)] = { k, lv: clamp(b.lv + (b.k === 'tavern' ? 1 : 0), 1, 4), w: b.m, last: b.last }; else D.coin += Math.round(t[1] * (0.6 + 0.25 * b.lv)); }
 }
 export const matAct = (b: Bld): Act[] => (matSeller() === b ? [{ id: 'mats', n: 'Building materials', sub: 'Timber, stone and iron fittings', ic: 'planks', grp: 'Buy', run: () => ({ go: 'mats' }) }] : []);
-export const kitAct = (b: Bld): Act[] => (b === 'furnisher' ? [{ id: 'kits', n: 'Furniture for a room', sub: 'Everything a room needs, brought to your house', ic: 'chair', grp: 'Buy', run: () => ({ go: 'kits:r' }) }] : b === 'outfitter' ? [{ id: 'kits', n: 'Tools to start a trade', sub: 'One set starts one yard on your own land', ic: 'tools', grp: 'Buy', run: () => ({ go: 'kits:w' }) }] : []);
+export const kitAct = (b: Bld): Act[] => (b === 'furnisher' ? [{ id: 'kits', n: 'Furniture for a room', sub: 'Everything a room needs, brought to your house', ic: 'chair', grp: 'Buy', run: () => ({ go: 'kits:r' }) }] : b === 'outfitter' ? [{ id: 'kits', n: 'Tools to start a trade', sub: 'One set starts one yard on your own land', ic: 'tools', grp: 'Buy', run: () => ({ go: 'kits:w' }) }] : b === 'market' && gave('hall') ? [{ id: 'kitr', n: 'Furniture for a room', sub: 'From your covered market', ic: 'chair', grp: 'Buy', run: () => ({ go: 'kits:r' }) }, { id: 'kits', n: 'Tools to start a trade', sub: 'From your covered market', ic: 'tools', grp: 'Buy', run: () => ({ go: 'kits:w' }) }] : []);

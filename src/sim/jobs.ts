@@ -9,18 +9,20 @@ export const served = (fam: Fam, lv: number) => JOBS.reduce((a, j) => a + (j.fam
 export const inGuild = (fam: Fam) => !!S.D.guilds?.includes(fam);
 export const GUILDB: Partial<Record<Fam, Bld[]>> = { smith: ['smithy'], wood: ['workshop'], tailor: ['tailor'], trade: ['guild', 'market'], dock: ['docks'] };
 const of = (a: number, b: number) => Math.max(0, Math.min(1, a / b));
+/** A letter of introduction stands in for being known. */
+const known = (j: Job) => !!S.D.intro?.includes(j.id);
 function need(q: Need, j: Job, K: Person | undefined): Ask | null {
   const at = BN[j.b].toLowerCase(), who = K ? K.n : `the head of the ${at}`;
   switch (q.k) {
-    case 'know': return K ? { t: `Be on good terms with ${who}`, ok: K.rel >= q.v, f: of(K.rel, q.v), how: `Friendship ${Math.round(K.rel)} of ${q.v}. Talk to them at the ${at}` } : null;
-    case 'trust': return K ? { t: `Have ${who}'s trust`, ok: (K.tru ?? 0) >= q.v, f: of(K.tru ?? 0, q.v), how: `Trust ${Math.round(K.tru ?? 0)} of ${q.v}. Work here and talk business` } : null;
+    case 'know': return K ? { t: `Be on good terms with ${who}`, ok: K.rel >= q.v || known(j), f: known(j) ? 1 : of(K.rel, q.v), how: `Friendship ${Math.round(K.rel)} of ${q.v}. Talk to them at the ${at}` } : null;
+    case 'trust': return K ? { t: `Have ${who}'s trust`, ok: (K.tru ?? 0) >= q.v || known(j), f: known(j) ? 1 : of(K.tru ?? 0, q.v), how: `Trust ${Math.round(K.tru ?? 0)} of ${q.v}. Work here and talk business` } : null;
     case 'charm': { const c = charm(me()); return { t: `Charm ${q.v}`, ok: c >= q.v, f: of(c, q.v), how: `Yours is ${c}. Better clothes help` }; }
     case 'str': { const c = strOf(me()); return { t: `Strength ${q.v}`, ok: c >= q.v, f: of(c, q.v), how: `Yours is ${c}. A weapon or belt helps` }; }
     case 'pre': return { t: `Prestige ${q.v}`, ok: S.D.pre >= q.v, f: of(S.D.pre, q.v), how: `Yours is ${Math.round(S.D.pre)}. Win fights, do favours, hold feasts` };
     case 'sk': { const v = base(me(), q.s); return { t: `${SK[q.s].n} ${q.v}`, ok: v >= q.v, f: of(v, q.v), how: `Yours is ${Math.floor(v)}. Take a lesson` }; }
     case 'own': { const ok = q.id.some(i => S.D.inv.includes(i)) || (q.id.includes('psalter') && Object.keys(S.D.bag ?? {}).some(i => i.startsWith('b_'))); return { t: `Own ${q.n}`, ok, f: ok ? 1 : 0, how: 'Look in the shops' }; }
     case 'horse': return { t: 'Own a horse', ok: !!S.D.eq.horse, f: S.D.eq.horse ? 1 : 0, how: 'Stables sell them' };
-    case 'lord': { const L = lordOf(S.L[me().at]); return L && L.id !== S.me ? { t: `Be known to ${L.n}, who rules here`, ok: L.rel >= q.v, f: of(L.rel, q.v), how: `Friendship ${Math.round(L.rel)} of ${q.v}` } : null; }
+    case 'lord': { const L = lordOf(S.L[me().at]); return L && L.id !== S.me ? { t: `Be known to ${L.n}, who rules here`, ok: L.rel >= q.v || known(j), f: known(j) ? 1 : of(L.rel, q.v), how: `Friendship ${Math.round(L.rel)} of ${q.v}` } : null; }
     case 'guild': return { t: `Belong to the ${FAMS[j.fam].guild}`, ok: inGuild(j.fam), f: inGuild(j.fam) ? 1 : 0, how: `Ask at the ${GUILDB[j.fam]!.map(b => BN[b].toLowerCase()).join(' or ')}` };
   }
 }

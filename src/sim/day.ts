@@ -11,6 +11,7 @@ import { courtSeason, tally } from './court.ts';
 import { festNight } from './calendar.ts';
 import { moments, owed } from './moments.ts';
 import { foulDay } from './foul.ts';
+import { loopDay } from './loops.ts';
 import { D, S, age, bldsOf, can, duesDay, heartsDay, family, heal, homeHere, lastSeason, lesson, like, live, lodging, me, milestones, mySeason, nearBy, offers, pay, residence, roll, roomLv, work, worldSeason, type Act, type R } from './game.ts';
 /** Hours a shift of work, a lesson, and the waking day. At DROP you fall asleep wherever you stand. */
 export const SHIFT = 5, LESSON = 3, WAKE = 6, DROP = 26;
@@ -33,7 +34,7 @@ const homely = () => { const h = homeHere(); return h ? family().filter(p => p.a
 /** Sleep. The next thing you know it is tomorrow. */
 export function night(q: Bed) {
   const d = S.D, late = Math.max(0, d.hr - 24), n = d.need, c0 = d.coin; festNight(S.day); if (S.day % DAYS === DAYS - 1) tally(); S.day++; d.hr = q === 'faint' ? 9 : WAKE; d.did = {}; n[0] = { bed: clamp(100 - late * 10), camp: 80, rough: 62, faint: 48 }[q]; if (n[1] < 5) heal(-4); n[1] = clamp(n[1] - 12); n[2] = clamp(n[2] + (homely() ? 16 : -3)); heal({ bed: 2.2 + (homeHere() ? roomLv('bed') : 0), camp: 0, rough: -2, faint: -6 }[q]); if (q === 'faint') pay(Math.min(Math.max(0, d.coin), Math.round(Math.max(0, d.coin) * 0.04)));
-  const dawn = d.dawn; let turn: { inc: number; out: number } | null = null; if (S.day % DAYS === 0) { worldSeason(); courtSeason(); mySeason(); turn = lastSeason(); } else if (S.day % DAYS === 3) roll(); if (S.day % DAYS) milestones(); if (S.P[S.me]?.d === undefined) { arcsDay(); ordersDay(); dealsDay(); owed(); moments(); duesDay(); foulDay(); heartsDay(); for (const l of S.L) offers(l.id); } woke.v = { q, coin: Math.round((c0 - dawn) * 10) / 10, turn }; d.dawn = d.coin;
+  const dawn = d.dawn; let turn: { inc: number; out: number } | null = null; if (S.day % DAYS === 0) { worldSeason(); courtSeason(); mySeason(); turn = lastSeason(); } else if (S.day % DAYS === 3) roll(); if (S.day % DAYS) milestones(); if (S.P[S.me]?.d === undefined) { arcsDay(); ordersDay(); dealsDay(); owed(); moments(); duesDay(); foulDay(); heartsDay(); loopDay(); for (const l of S.L) offers(l.id); } woke.v = { q, coin: Math.round((c0 - dawn) * 10) / 10, turn }; d.dawn = d.coin;
 }
 /** Whole days away: on campaign, over parchment, at a long wedding. Somebody feeds you. */
 export function pass(days: number) { for (let i = 0; i < days && !S.over; i++) { night('camp'); const n = S.D.need; n[1] = Math.max(60, n[1]); n[2] = Math.max(45, n[2]); } }
@@ -51,7 +52,7 @@ export function meals(b: Bld | 'hearth' | 'let'): Act[] {
   const o: Act[] = [], hot = S.D.need[1] < 45 ? 1 : undefined, add = (id: string, n: string, sub: string, f: number, c: number, h: number, co: number, t: string) => o.push({ id, n, sub, ic: 'dining', run: eat(f, c, h, co, t), cost: c || undefined, no: full() ?? short(c), grp: 'Eat', h, hot });
   if (b === 'tavern') { add('eat', 'A bowl of stew', 'Fills you half up', 52, 1, 0.5, 6, 'Hot, brown, and gone'); add('eat2', 'A proper dinner', 'Fills you right up, in good company', 95, 4, 1, 22, 'You push the plate away at last'); }
   else if (b === 'market') add('eat', 'A hot pie', 'Eaten standing up', 42, 1, 0.25, 0, 'Better not to ask what was in it'); else if (b === 'farm' && !bldsOf(me().at).includes('tavern')) add('eat', 'A place at the farm table', 'Bread, broth and gossip', 60, 1, 0.5, 14, 'They wave you back for seconds');
-  else if (b === 'let') add('eat', 'Cook a pot of something', 'Beans, mostly', 60, 1, 1, 0, 'You have made worse'); else if (b === 'hearth') { const n = homely(); add('eat', n ? 'Eat with the family' : 'Eat at home', roomLv('kitchen') ? 'From your own kitchen' : 'Whatever is in the pot', roomLv('kitchen') ? 95 : 72, 0, 1, n ? 26 : 0, n ? 'Everyone talks at once' : 'Quiet, and warm'); const a = o.at(-1)!, run = a.run; a.run = () => { if (!S.D.did.table) { S.D.did.table = 1; for (const p of family()) if (p.at === me().at) { like(p, 1.5); if (p.id === me().sp) p.love = clamp(p.love + 1.5); } } return run(); }; }
+  else if (b === 'let') add('eat', 'Cook a pot of something', 'Beans, mostly', 60, 1, 1, 0, 'You have made worse'); else if (b === 'hearth') { const n = homely(); add('eat', n ? 'Eat with the family' : 'Eat at home', roomLv('kitchen') ? 'From your own kitchen' : 'Whatever is in the pot', roomLv('kitchen') ? 95 : 72, 0, 1, n ? 26 : 0, n ? 'Everyone talks at once' : 'Quiet, and warm'); const a = o.at(-1)!, run = a.run; a.run = () => { if (!S.D.did.table) { S.D.did.table = 1; S.D.stat.table = (S.D.stat.table ?? 0) + 1; for (const p of family()) if (p.at === me().at) { like(p, 1.5); if (p.id === me().sp) p.love = clamp(p.love + 1.5); } } return run(); }; }
   return o;
 }
 // ── beds
