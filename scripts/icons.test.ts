@@ -1,0 +1,3 @@
+/** Every icon named in the code exists. A missing one shows as a dice with a question mark. */
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readdirSync, readFileSync } from 'node:fs'; import { ICONS } from '../src/ui/icons.gen.ts';
+test('no icon is missing', () => { const M = new Set<string>(); for (const d of ['sim', 'ui']) for (const f of readdirSync(`src/${d}`)) if (f.endsWith('.ts') && !f.includes('.gen')) for (const m of readFileSync(`src/${d}/${f}`, 'utf8').matchAll(/(?:\bic\(|\b(?:i|ic): )'([a-z_0-9]+)'/g)) if (!Object.hasOwn(ICONS, m[1])) M.add(m[1]); assert.deepEqual([...M], []); });

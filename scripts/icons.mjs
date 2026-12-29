@@ -29,7 +29,7 @@ head:closed-barbute body:breastplate cloak:cape weapon:sword-brandish shield:shi
 # offices
 king:throne-king duke:crenel-crown count:jewel-crown baron:queen-crown mayor:medal abbot:hood bishop:pope-crown marshal:baton captain:captain-hat-profile chancellor:scroll-quill guildmaster:hammer-drop knight:mounted-knight priest:pope-crown
 # battle
-strike:sword-slice guard:guards feint:domino-mask joust:mounted-knight charge:charging-bull wall:stone-wall flank:divert volley:arrow-cluster wound:bleeding-wound victory:trophy army:pikeman
+strike:sword-slice guard:guards feint:domino-mask joust:mounted-knight charge:charging-bull wall:stone-wall flank:divert volley:arrow-cluster wound:bleeding-wound victory:trophy army:pikeman battle:crossed-swords hammer:flat-hammer chest:locked-chest rain:raining build:hammer-nails
 # house charges
 c_tower:stone-tower c_stag:stag-head c_wolf:wolf-head c_bear:bear-head c_raven:raven c_lion:lion c_boar:boar c_fish:flying-trout c_oak:oak c_wheat:wheat c_sun:sun c_moon:moon c_star:polar-star c_rose:rose c_key:key c_anchor:anchor c_hammer:claw-hammer c_swords:crossed-swords c_horse:horse-head c_serpent:snake
 # objects

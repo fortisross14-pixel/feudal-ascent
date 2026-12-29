@@ -14,6 +14,7 @@ Each release is built, tested, and published on its own. Lives from every earlie
 | **3.7 The season** | One undertaking a season, with a stake, a rival and a purse to keep, share or let ride. Stop or press on after good work. Moves, gifts to towns, letters of introduction. The design is in `docs/LOOPS.md`. |
 | **3.8 Reach** | One technique in every skill bends a rule. A daily rush in some trade. Apprentices for the work you know by heart. Money for a king, who may not pay it back. |
 | **3.9 The long road** | The crown takes generations: titles ripen, one rung at a time, and three things must be true before the law hears you. All 66 techniques now let you do something new. |
+| **4.0 The royal war** | War for a crown is two battles against the whole realm. Hopeless in a first life, possible for a family that has spent generations on it. |
 
 Left out on purpose: app stores, prices and trailers. They are not about the game itself.
 Needs people, not code: play-tests with strangers, and a listen on a real tablet.

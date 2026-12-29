@@ -1,9 +1,9 @@
 /** The slow road up: why people believe a family belongs where it stands, and what a crown asks before it will sit on a new head. */
 import { KINGDOMS, OFF } from './defs.ts';
 import { clamp } from './rng.ts';
-import { S, SE, claims, live, me, mine, type Office, type Person } from './game.ts';
+import { S, SE, armyOf, base, claims, live, me, mettle, mine, myArmy, skill, warOf, type Office, type Person } from './game.ts';
 /** Seasons until a new title is worth its full weight, seasons a great seat must have been in the family, the most that good deeds alone can do, and what the law, the great council and an army each ask before a crown. */
-export const RIPE = 24, SEAT = 60, DEEDS = 25, CROWN = 70, COUNCIL = 50, WAR = 50, WARSEAT = 28;
+export const RIPE = 24, SEAT = 60, DEEDS = 25, CROWN = 70, COUNCIL = 50, WAR = 50, WARSEAT = 40, TRUCE = 24, GUARD = 240, FIELD = 1.7, WALLS = 2.4;
 /** Seasons the family must have held any title before the next rung is within reach. */
 export const RUNG: Record<string, number> = { count: 20, duke: 40 };
 /** What people must think of you before a title can be yours. */
@@ -40,9 +40,22 @@ export function crownRoad(g: number, c?: { by: string }): Step[] {
     { n: `Legitimacy ${CROWN}`, d: `You have ${g}. Titles, marriage and good deeds, given time`, f: Math.min(1, g / CROWN), ok: g >= CROWN },
     { n: 'A claim to this throne', d: c ? { blood: 'By blood', marriage: 'By marriage', forged: 'On paper. Do not hold it up to the light', promise: 'By promise' }[c.by]! : 'By blood or marriage. Counts and dukes can also have one written', f: c ? 1 : 0, ok: !!c }];
 }
+/** What stands behind a crown: a royal guard that never leaves, the men of every place in the realm, except those your family runs, and every lord you have not won over. A foreign war takes a third of them away. It is the same with nobody on the throne: the realm does not go home. */
+export interface Host { realm: number; lords: number; yours: number; allies: number; held: number; free: number; war: string; cmd: number; first: number; second: number; b: number; a: number }
+const lordsOf = (o: Office) => S.O.filter(x => x.k === o.k && ['count', 'duke'].includes(x.kind) && x.who >= 0 && x.who !== o.who && !ours(x));
+export const allies = (o: Office) => (o.kind !== 'king' ? [] : lordsOf(o).filter(x => (live(x.who)?.rel ?? 0) >= 50));
+export function hostOf(o: Office): Host {
+  const held = new Set(S.O.filter(x => x.k === o.k && ours(x)).map(x => x.p)), W = warOf(o.k), men = (x: Office) => OFF[x.kind].men, w = W ? KINGDOMS[W.a === o.k ? W.d : W.a].n : '', cut = W ? 0.67 : 1;
+  const all = armyOf(o.k), realm = Math.round(Math.max(armyOf(o.k, held), all / 2) * cut), lords = Math.round(loyal(o).reduce((a, x) => a + men(x), 0) * cut), al = Math.round(allies(o).reduce((a, x) => a + men(x) * 0.6, 0)), mar = S.O.find(x => x.kind === 'marshal' && x.k === o.k), cs = [o, mar].map(x => (x && live(x.who) && !ours(x) ? base(live(x.who)!, 'command') : 0)), b = realm + lords + GUARD, yours = myArmy();
+  return { realm, lords, yours, allies: al, held: held.size, free: loyal(o).length, war: w, cmd: Math.max(55, ...cs), first: Math.round(b * 0.75), second: Math.round(b * 0.25), b, a: yours + al };
+}
+/** How the war looks from here, counting how well each side is led. The words are measured: see scripts/war.ts. */
+export function warOdds(o: Office): { t: string; c: 'bad' | 'mid' | 'good'; f: number } { const h = hostOf(o), f = (h.a * mettle() * (0.55 + skill(me(), 'command') / 90)) / (h.b * (0.55 + h.cmd / 90)); return f < 0.6 ? { t: 'Hopeless', c: 'bad', f } : f < 0.8 ? { t: 'Very hard', c: 'bad', f } : f < 1.05 ? { t: 'Could go either way', c: 'mid', f } : { t: 'Within reach', c: 'good', f }; }
 /** Why the law will not hear you yet. */
 export const lawNo = (o: Office, g: number) => (o.kind === 'king' ? (seatS() < SEAT ? 'Your family has not sat high for fifteen years' : g < CROWN ? `Needs legitimacy ${CROWN}. You have ${g}` : '') : rungNo(o) || (g < needL(o) ? `Needs legitimacy ${needL(o)}. You have ${g}` : ''));
-export const armsNo = (o: Office, g: number) => (o.kind !== 'king' ? rungNo(o) : !seated() ? 'Nobody follows a commoner against a king' : seatS() < WARSEAT ? `Your lords hardly know you. ${yr(WARSEAT - seatS())} more in your seat` : g < WAR ? `Too few would follow you. Needs legitimacy ${WAR}, you have ${g}` : '');
+/** What would make the king weaker, or you stronger, in the order that helps most. */
+export const warTips = (o: Office): [string, string, string][] => { const h = hostOf(o), L: [string, string, string][] = [['castle', h.held ? `${h.held} ${h.held === 1 ? 'place stays' : 'places stay'} at home` : 'Run more of his towns', h.held ? 'Your family runs them. Every other one sends him men' : 'A place your family runs sends him nobody. Half the realm always answers him']]; L.push(h.free ? ['handshake', `${h.free} ${h.free === 1 ? 'lord rides' : 'lords ride'} for the crown`, 'Become friends, and they stay home. Good friends ride with you'] : ['handshake', 'No lord rides for the crown', h.allies ? `Your friends bring you ${h.allies} men` : 'Make them good friends, and they ride with you']); L.push(h.war ? ['army', `At war with ${h.war}`, 'A third of his men are far away. Now is the time'] : ['army', 'His men are all at home', 'A war with a neighbour would take a third of them away']); return L; };
+export const armsNo = (o: Office, g: number) => (o.kind !== 'king' ? rungNo(o) : SE() < (S.D.reb ?? -99) ? `The realm is watching you. ${yr(S.D.reb! - SE())} more` : !seated() ? 'Nobody follows a commoner against a king' : seatS() < WARSEAT ? `Your lords hardly know you. ${yr(WARSEAT - seatS())} more in your seat` : g < WAR ? `Too few would follow you. Needs legitimacy ${WAR}, you have ${g}` : '');
 export const forgeCost = (o: Office) => ({ baron: 400, count: 1200, duke: 3500, king: 8000 })[o.kind as 'king'] ?? 400;
 export const forgeNo = (o: Office) => (o.kind === 'king' ? (seated() ? '' : 'Only believed from a count or a duke') : rungNo(o));
 /** Lords who would ride out for their king: all those you have not made friends of. */
