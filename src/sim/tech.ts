@@ -1,10 +1,10 @@
 /** Techniques: what your hands have really learned. At 25, 42, 60 and 76 in a skill you pick one of five ways to be good at it, and nobody gets them all. */
 import { SI, SK, SKILLS, type Skill } from './defs.ts';
 import { S, type Person } from './world.ts';
-export interface Tech { id: string; s: Skill; /** A second skill, for the ways that join two trades. */ s2?: Skill; n: string; d: string; fx: Record<string, number>; /** A rule it changes, for you alone: a key, and what it says. */ r?: [string, string] }
+export interface Tech { id: string; s: Skill; /** A second skill, for the ways that join two trades. */ s2?: Skill; n: string; d: string; fx: Record<string, number>; /** What it lets you do: a key, and what it says. */ r: [string, string] }
 /** Where in a skill a choice opens. The last two ways of each skill need 42. */
 export const STEPS = [25, 42, 60, 76], PAIR = 30;
-const T = (s: Skill, l: [string, string, Record<string, number>][]): Tech[] => l.map(([n, d, fx], i) => ({ id: s + i, s, n, d, fx }));
+const T = (s: Skill, l: [string, string, Record<string, number>][]): Tech[] => l.map(([n, d, fx], i) => ({ id: s + i, s, n, d, fx, r: ['', ''] }));
 export const TECHS: Tech[] = [
   ...T('farming', [['Late barley', 'Your fields give a fifth more', { 'make:field': 0.2 }], ['Good shepherd', 'Pens give a third more wool', { 'make:pen': 0.33 }], ['Market garden', 'Food you made sells 15% dearer', { 'sell:food': 0.15 }], ['Steady back', 'Work tires you a quarter less', { tire: 0.25 }], ['Reeve\'s eye', 'Your hired hands earn you 20% more', { hand: 0.2 }]]),
   ...T('crafting', [['Waste nothing', 'What you make takes a quarter less material', { save: 0.25 }], ['Finishing touch', 'Fine pieces come out far more often', { fine: 0.2 }], ['Quick hands', 'You make 15% more in a shift', { make: 0.15 }], ['Maker\'s mark', 'Special orders and contracts pay 20% more', { deal: 0.2 }], ['Good timber eye', 'Building materials cost a fifth less', { mats: 0.2 }]]),
@@ -18,24 +18,38 @@ export const TECHS: Tech[] = [
   ...T('scholarship', [['Method', 'Everything you learn comes 10% faster', { learn: 0.1 }], ['Fair copy', 'Your writing desk gives a quarter more', { 'make:scribe': 0.25, 'work:letters': 0.1 }], ['Free lessons', 'Teachers ask you for a third less', { fee: 0.33 }], ['Broad reading', 'You learn another 12% faster', { learn: 0.12 }], ['Famous pen', 'You gain a fifth more prestige', { fame: 0.2 }]]),
   ...T('medicine', [['Strong brews', 'Herb gardens give a quarter more', { 'make:herbs': 0.25 }], ['Good diagnosis', 'Hard cases are easier to read', { case: 1 }], ['Heal thyself', 'You mend a third faster', { heal: 0.33 }], ['Bedside manner', 'Trust grows a quarter faster', { trust: 0.25 }], ['Named remedy', 'Remedies sell a quarter dearer', { 'sell:remedy': 0.25 }]]),
   ...T('faith', [['Calm hours', 'You mend a fifth faster', { heal: 0.2 }], ['Good shepherding', 'Friendships grow a fifth faster', { like: 0.2 }], ['Pilgrim\'s feet', 'Roads take 12% less time', { road: 0.12 }], ['Well loved', 'You gain a fifth more prestige', { fame: 0.2 }], ['Voice of the Lantern', 'You gain a fifth more influence', { inf: 0.2 }]]),
-  { id: 'x_apo', s: 'medicine', s2: 'commerce', n: 'Apothecary', d: 'Remedies sell a third dearer, and garden contracts pay more', fx: { 'sell:remedy': 0.33, deal: 0.1 } },
-  { id: 'x_gui', s: 'crafting', s2: 'diplomacy', n: 'Voice of the guild', d: 'Contracts pay a fifth more and trust grows faster', fx: { deal: 0.2, trust: 0.12 } },
-  { id: 'x_est', s: 'farming', s2: 'command', n: 'Master of the estate', d: 'Every hired hand earns you a quarter more', fx: { hand: 0.25 } },
-  { id: 'x_off', s: 'sword', s2: 'admin', n: 'Decorated officer', d: 'Offices bring in more, and people listen', fx: { off: 0.15, inf: 0.15 } },
-  { id: 'x_env', s: 'intrigue', s2: 'riding', n: 'Royal courier', d: 'Roads take 15% less time, and outlaws miss you', fx: { road: 0.15, amb: 0.25 } },
-  { id: 'x_abb', s: 'scholarship', s2: 'faith', n: 'Keeper of the old books', d: 'You learn 15% faster', fx: { learn: 0.15 } },
+  { id: 'x_apo', s: 'medicine', s2: 'commerce', n: 'Apothecary', d: 'Remedies sell a third dearer, and garden contracts pay more', fx: { 'sell:remedy': 0.33, deal: 0.1 }, r: ['', ''] },
+  { id: 'x_gui', s: 'crafting', s2: 'diplomacy', n: 'Voice of the guild', d: 'Contracts pay a fifth more and trust grows faster', fx: { deal: 0.2, trust: 0.12 }, r: ['', ''] },
+  { id: 'x_est', s: 'farming', s2: 'command', n: 'Master of the estate', d: 'Every hired hand earns you a quarter more', fx: { hand: 0.25 }, r: ['', ''] },
+  { id: 'x_off', s: 'sword', s2: 'admin', n: 'Decorated officer', d: 'Offices bring in more, and people listen', fx: { off: 0.15, inf: 0.15 }, r: ['', ''] },
+  { id: 'x_env', s: 'intrigue', s2: 'riding', n: 'Royal courier', d: 'Roads take 15% less time, and outlaws miss you', fx: { road: 0.15, amb: 0.25 }, r: ['', ''] },
+  { id: 'x_abb', s: 'scholarship', s2: 'faith', n: 'Keeper of the old books', d: 'You learn 15% faster', fx: { learn: 0.15 }, r: ['', ''] },
 ];
-/** One way in every skill bends a rule instead of a number. */
+/** What each way lets you do that nobody else can. The number beside it is only the small print. */
 const RULES: Record<string, [string, string]> = {
   farming3: ['free', 'The first extra round each day costs you no rest'], crafting1: ['save', 'Once a day, a slip while pressing on is forgiven'], commerce2: ['ride', 'A purse can ride three times, and half comes back if you lose'], diplomacy1: ['share', 'A rival always agrees to share, and you keep four fifths'],
   admin0: ['grace', 'A season\'s undertaking may finish one day late'], sword0: ['call', 'A rival comes when you call them out, wherever they are'], riding3: ['away', 'If you run on the road, you always get away'], command2: ['teach', 'You can teach one more apprentice'],
   intrigue2: ['twice', 'You can get in a rival\'s way twice a season'], scholarship0: ['book', 'A lesson counts as half a shift in a season of that trade'], medicine2: ['blood', 'Too tired to press on? You can pay with health'], faith0: ['mercy', 'Your stake comes back if you got at least half way'],
+  farming0: ['late', 'Once a season, leave a field standing a day longer: twice the pay, or rain'], farming1: ['milk', 'Your sheep feed you: a free meal a day, and cheese for the bag'], farming2: ['door', 'You can sell food you made at taverns, farms and castles too'], farming4: ['push', 'Ask a hired hand for one long day: coin now, and a cooler face'],
+  crafting0: ['scrap', 'Take the offcuts home: free timber or iron, once a day'], crafting2: ['quick', 'Once a day, a shift on your own land takes three hours, not five'], crafting3: ['signed', 'Give people things you made. Your mark is worth more than a purse'], crafting4: ['stand', 'When you build, any two materials can stand in for one you lack'],
+  commerce0: ['haggle', 'Haggle at a counter: a quarter off all day, or a tenth on top'], commerce1: ['bulk', 'Find one buyer for everything you made. The price does not fall'], commerce3: ['books', 'Hide a season from the tax man, if you dare. One time in five he looks'], commerce4: ['convoy', 'Travel with the traders: safe roads to every city, town and port'],
+  diplomacy0: ['again', 'You can talk to the same person twice a day'], diplomacy2: ['minute', 'In a negotiation, ask for one more minute: two more tries'], diplomacy3: ['letter', 'Write letters. Friends and lovers far away stay warm'], diplomacy4: ['word', 'Spend influence to have somebody great think better of you'],
+  admin1: ['belt', 'Choose your table: thin and cheap, or rich and well loved'], admin2: ['send', 'Pay somebody to do a part of your season, twice a season'], admin3: ['levytax', 'Raise a special tax where you rule: coin now, love later'], admin4: ['remind', 'In a negotiation, remind them what they owe you'],
+  sword1: ['flurry', 'Once a fight: two quick blows. They cannot be blocked'], sword2: ['name', 'On the road, say your name. Some robbers have heard it'], sword3: ['recruit', 'Once a season, pick three recruits for nothing'], sword4: ['dare', 'Once a fight, dare them: you see exactly what comes next'],
+  riding0: ['night', 'You ride until two in the morning before you make camp'], riding1: ['lance', 'Once a joust, a bad aim can be taken back'], riding2: ['colt', 'Break young horses at the stables: good coin, if you stay on'], riding4: ['camp', 'You sleep as well under the stars as in a bed'],
+  command0: ['rally', 'Once a battle, call them back: a third of the fallen rise'], command1: ['lendmen', 'Hire your soldiers out once a season'], command3: ['ground', 'Before a battle, you choose the ground'], command4: ['order_', 'Order ordinary people to drop a quarrel'],
+  intrigue0: ['slip', 'On the road, slip away into the trees'], intrigue1: ['tone', 'In a negotiation, begin again: all your words are fresh'], intrigue3: ['sellsec', 'Sell a secret without making an enemy'], intrigue4: ['ears', 'Have anybody watched, anywhere, and learn a secret for certain'],
+  scholarship1: ['candle', 'Copy pages at home, at any hour of the night'], scholarship2: ['swap', 'Pay teachers with two hours of work, not coin'], scholarship3: ['tutor', 'Teach your children and friends what you know best'], scholarship4: ['pen', 'Once a season, write in praise of somebody, or mock them'],
+  medicine0: ['brew', 'Drink a remedy instead of sleeping: half a night, in one cup'], medicine1: ['treat', 'Treat one person a day, for coin and trust'], medicine3: ['sitby', 'Look after somebody for an afternoon. Even a foe softens'], medicine4: ['clinic', 'Give three remedies away, and a town never forgets it'],
+  faith1: ['confess', 'People who trust you tell you their secrets'], faith2: ['shelter', 'Sleep free in any chapel'], faith3: ['bless', 'Once a season, bless a town in the open. Old quarrels cool'], faith4: ['oath', 'In a negotiation, swear by the Lantern. It costs you if you fail'],
+  x_apo: ['dose', 'Sell one remedy a day in private, at twice the price'], x_gui: ['guild', 'In a negotiation, speak for the whole guild'], x_est: ['anyhand', 'Anybody will work your land, even without trusting you'], x_off: ['two', 'The evening before a battle, you do two things, not one'],
+  x_env: ['post', 'You carry letters: every long road pays a crown an hour'], x_abb: ['archive', 'Once a year, look for a true claim in the old books'],
 };
-for (const t of TECHS) if (RULES[t.id]) t.r = RULES[t.id];
+for (const t of TECHS) t.r = RULES[t.id];
 export const TC = Object.fromEntries(TECHS.map(t => [t.id, t])) as Record<string, Tech>;
 export const techs = (p: Person | undefined = S.P[S.me]) => p?.tec ?? [];
 /** Does one of your techniques bend this rule? */
-export const rule = (k: string) => techs().some(id => TC[id]?.r?.[0] === k);
+export const rule = (k: string) => techs().some(id => TC[id]?.r[0] === k);
 /** One, and whatever your techniques add to it. */
 export const tk = (k: string) => { let v = 1; for (const id of techs()) v += TC[id]?.fx[k] ?? 0; return v; };
 /** The same, for things you would rather have less of. */

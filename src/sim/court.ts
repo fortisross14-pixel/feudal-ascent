@@ -1,4 +1,5 @@
 /** What an office asks of whoever holds it: two or three matters a season, each with a choice, and a town that remembers. */
+import { deed } from './rise.ts';
 import { OFF, type Skill } from './defs.ts';
 import { apart, chance, clamp, hash } from './rng.ts';
 import { S, SE, base, bump, earn, fame, learn, live, me, offName, pay, people, say, spend, sway, skill, trust, like, vacate, can, kin, age, type Office, type Person, type R } from './game.ts';
@@ -58,7 +59,7 @@ export const oddsOf = (w: Way) => (w.sk ? clamp(0.52 + (skill(me(), w.sk) - w.lv
 export const oddsW = (v: number) => (v > 0.8 ? 'Very likely' : v > 0.6 ? 'Likely' : v > 0.4 ? 'Even chances' : v > 0.2 ? 'Unlikely' : 'A long shot');
 /** Put a choice into words: what goes up, what goes down. */
 export const fxOf = (o: Office, fx: Fx): { i: string; n: string; up: boolean }[] => { const c = coinOf(o, fx), q: [string, string, number | undefined][] = [['market', 'Prosperity', fx.w], ['shield', 'Safety', fx.s], ['heart', 'Loyalty', fx.l], ['legitimacy', 'Legitimacy', fx.g], ['influence', 'Influence', fx.i], ['prestige', 'Fame', fx.f]]; return [...(c ? [{ i: 'coin', n: String(Math.abs(c)), up: c > 0 }] : []), ...q.filter(x => x[2]).map(([i, n, v]) => ({ i, n, up: v! > 0 }))]; };
-function apply(o: Office, fx: Fx) { const g = mood_(o.p), pl = S.L[o.p], c = coinOf(o, fx); if (fx.w) pl.w = clamp(pl.w + fx.w); g[0] = clamp(g[0] + (fx.s ?? 0)); g[1] = clamp(g[1] + (fx.l ?? 0)); if (c > 0) earn(c); else if (c) pay(-c); if (fx.g) S.D.leg = clamp(S.D.leg + fx.g, 0, 30); if (fx.i) sway(fx.i); if (fx.f) fame(fx.f); if (fx.l) for (const p of people()) if (p.at === o.p && p.id !== S.me && p.off.length === 0 && Math.abs(fx.l) > 5) p.rel = clamp(p.rel + Math.sign(fx.l), -100, 100); }
+function apply(o: Office, fx: Fx) { const g = mood_(o.p), pl = S.L[o.p], c = coinOf(o, fx); if (fx.w) pl.w = clamp(pl.w + fx.w); g[0] = clamp(g[0] + (fx.s ?? 0)); g[1] = clamp(g[1] + (fx.l ?? 0)); if (c > 0) earn(c); else if (c) pay(-c); if (fx.g) deed(fx.g); if (fx.i) sway(fx.i); if (fx.f) fame(fx.f); if (fx.l) for (const p of people()) if (p.at === o.p && p.id !== S.me && p.off.length === 0 && Math.abs(fx.l) > 5) p.rel = clamp(p.rel + Math.sign(fx.l), -100, 100); }
 export const ruleNo = (d: Duty, w: Way) => { const c = coinOf(d.o, w.fx); return c < 0 && !can(-c) ? `Needs ${-c} crowns` : S.D.hr > 24.5 ? 'Too late tonight' : ''; };
 export function rule(d: Duty, i: number): R {
   const w = d.m.ways[i]; if (!w || ruleNo(d, w) || S.D.ruled?.includes(d.k)) return { t: 'Not now', bad: 1 }; (S.D.ruled ??= []).push(d.k); S.D.ruled = S.D.ruled.slice(-24); const ok = apart(d.o.id * 977 + SE() * 31 + i, () => chance(oddsOf(w)));
@@ -69,7 +70,7 @@ export const depute = (p: Person): R => { S.D.depu = p.id; like(p, 4); trust(p, 
 /** The end of a season: what was left on the table, and what the town makes of you. */
 export function courtSeason() {
   const dp = deputy();
-  for (const o of seats()) { const g = mood_(o.p), pl = S.L[o.p], u = S.D.undone?.[o.id] ?? 0; if (u && !dp) g[1] = clamp(g[1] - Math.min(9, 3.5 * u)); else if (u && dp) g[1] = clamp(g[1] + (base(dp, 'admin') - 30) / 25); g[0] += (50 - g[0]) * 0.08; g[1] += (50 - g[1]) * 0.08; pl.w = clamp(pl.w + (g[0] - 50) / 45, 8, 100); if (g[1] > 72) S.D.leg = clamp(S.D.leg + 0.25, 0, 30); if (g[1] < 24 && SE() - (S.D.angry ?? -99) >= 8 && chance(0.5) && !S.ev.some(e => e.id === 'unrest')) { S.D.angry = SE(); S.ev.push({ id: 'unrest', a: { o: o.id } }); } }
+  for (const o of seats()) { const g = mood_(o.p), pl = S.L[o.p], u = S.D.undone?.[o.id] ?? 0; if (u && !dp) g[1] = clamp(g[1] - Math.min(9, 3.5 * u)); else if (u && dp) g[1] = clamp(g[1] + (base(dp, 'admin') - 30) / 25); g[0] += (50 - g[0]) * 0.08; g[1] += (50 - g[1]) * 0.08; pl.w = clamp(pl.w + (g[0] - 50) / 45, 8, 100); if (g[1] > 72) deed(0.25); if (g[1] < 24 && SE() - (S.D.angry ?? -99) >= 8 && chance(0.5) && !S.ev.some(e => e.id === 'unrest')) { S.D.angry = SE(); S.ev.push({ id: 'unrest', a: { o: o.id } }); } }
 }
 /** Counted on the last evening, before the calendar turns. */
 export const tally = () => { S.D.undone = {}; for (const d of duties()) S.D.undone[d.o.id] = (S.D.undone[d.o.id] ?? 0) + 1; };

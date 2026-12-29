@@ -10,7 +10,7 @@ import { choices, learnTech, ripe } from '../src/sim/tech.ts';
 import { chance, pick, rf, rnd } from '../src/sim/rng.ts';
 export const tally: Record<string, number> = {}; const T = (k: string) => (tally[k] = (tally[k] ?? 0) + 1);
 export function settle(r: G.R | void, depth = 0): void {
-  if (!r || depth > 12) return; if (!r.scene) return; const s = r.scene; T('scene ' + s.t); let w = true;
+  if (!r || depth > 12) return; if (!r.scene) return; const s = r.scene; G.arm(s); T('scene ' + s.t); let w = true;
   if (s.t === 'duel') w = autoDuel(s.d); else if (s.t === 'battle') w = autoBattle(s.b); else if (s.t === 'ambush') w = pick(s.opts.filter(o => !o.no)).run() ? autoDuel(s.d) : true; else if (s.t === 'talk') w = autoTalk(s.p); else if (s.t === 'joust') { let d = 0; while (!joustOver(s.j, d)) d = tilt(s.j, rf(0.55, 0.95)).down; w = d > 0 || (d === 0 && s.j.a >= s.j.b); }
   T(`${s.t} ${w ? 'won' : 'lost'}`); settle(s.done(w), depth + 1);
 }
@@ -38,6 +38,8 @@ function towards(): boolean {
   if (s.k === 'home' && G.homeHere() && !d.did.table) { const e = G.meals('hearth').find(x => !x.no); if (e) { settle(e.run()); return true; } } return false;
 }
 /** A steady hand presses on once or twice, and slips now and then. */
+/** Now and then, whatever only this one can do. */
+function own_() { const B = G.bldsOf(G.me().at), p = G.nearBy(), L: G.Act[] = [...G.gate(G.knackMe(), 'me'), ...B.flatMap(b => G.acts(b)), ...(p.length ? G.personActs(pick(p)) : []), ...G.allYards().flatMap(y => G.gate(G.knackL(y.l, y.i), y.l.n + ':' + y.i))].filter(a => a.id.startsWith('k_') && !a.no); if (!L.length) return; const a = pick(L); T('own ' + a.id.split(':')[0].replace(/\d+$/, '')); settle(a.run()); drain(); }
 const press = () => { const p = G.D().need[0] > 45 ? pick([0, 1, 1, 2, 3]) : 0; Q.flow.p = p; Q.flow.bust = p && chance(0.12 + p * 0.1) ? 1 : 0; if (p) G.D().need[0] = Math.max(0, G.D().need[0] - Q.TIRE * p); T(p ? (Q.flow.bust ? 'pressed, slipped' : 'pressed ' + p) : 'stopped'); };
 function land() {
   const d = G.D(), pl = G.here(); if (!chance(0.25)) return; const mine = G.lotsIn(pl.id), spare = mine.find(l => l.a.some(a => !a));
@@ -58,11 +60,11 @@ export function season() {
     const h = G.homeHere(); if (h && chance(0.12)) { if (h.rooms.length >= h.w * h.h - 1 && h.plot < 3 && !G.noGrow(h) && d().coin > G.matCost(G.houseMats(h.plot + 1, h.plot)) * 1.6) { G.buyMats(G.short(G.houseMats(h.plot + 1, h.plot))); G.enlarge(h); T('enlarge'); } const r = ROOMS.filter(r => { if (!r.price || d().coin < r.price * 2 + 30) return false; G.putKit('r:' + r.id, 1); const ok = !G.canBuild(h, r.id); G.putKit('r:' + r.id, -1); return ok; }); if (r.length) { const q = pick(r); G.pay(q.price); G.putKit('r:' + q.id, 1); out: for (let y = 0; y < h.h; y++) for (let x = 0; x < h.w; x++) if (G.free(h, x, y, q.w)) { settle(G.build(h, q.id, x, y)); T('room ' + q.id); break out; } } const i = Math.floor(rnd() * h.rooms.length); if (d().coin > G.upCost(h.rooms[i]) * 4) G.upgrade(h, i); go(G.roomActs(h, i), 'feast'); }
     if (chance(0.1)) { const g = B.flatMap(b => (b === 'homes' ? [] : G.stock(b).gear)).filter(g => G.usable(g) && !G.barred(g) && d().coin > g.price * 2.2 && (g.slot === 'tool' || !d().eq[g.slot] || GR[d().eq[g.slot]!].tier < g.tier) && !d().inv.includes(g.id)); if (g.length) { const x = pick(g); G.buyGear(x.id); T('gear ' + x.id); } }
     for (const b of B) for (const id of G.holdings(b)) if (BZ[id].at.includes(pl.t) && d().coin > G.bizPrice(id) * 1.25 && chance(0.4)) go(G.acts(b), 'biz:' + id); for (const b of d().biz) if (d().coin > 3 * BZ[b.k].price * (0.55 + b.lv * 0.3)) settle(G.ownBiz(b.id)[0].no ? undefined : G.ownBiz(b.id)[0].run());
-    land(); loop(); if (d().hr <= 18 && d().need[0] >= 12 && towards()) continue;
+    land(); loop(); if (chance(0.35)) own_(); if (d().hr <= 18 && d().need[0] >= 12 && towards()) continue;
     if (m().sp < 0 && chance(0.5)) { const c = G.nearBy().filter(p => p.f !== m().f && G.maySpouse(m(), p) && G.age(p) < 42).sort((a, b) => b.love - a.love || b.st - a.st)[0]; if (c) { if (c.love > 62) { T('propose'); go(G.personActs(c), 'propose'); } else { const A = G.personActs(c); if (!go(A, 'talk') && !go(A, 'court') && !go(A, 'gift')) settle(G.sleep('bed')); if (chance(0.5)) go(G.personActs(c), 'court'); } continue; } }
     if (chance(0.15)) { const k = G.people().filter(p => G.mine(p) && p.id !== m().id && p.sp < 0 && G.age(p) >= 18 && p.role !== 'monk'); if (k.length) { const c = pick(k), l = G.suitors(c).filter(x => x.goal < 160); if (l.length) { T('match'); settle(G.matchScene(c, l[0].p, 0)); drain(); } } }
     if (chance(0.3)) for (const o of G.S.O) if (o.who < 0 && o.k === m().k) for (const p of [m(), ...G.people().filter(x => G.mine(x) && x.id !== m().id)]) if (!G.seekBlock(o, p)) { T('seek ' + o.kind); settle(G.seek(o, p)); drain(); break; }
-    if (chance(0.1)) for (const c of G.claims(m())) { const o = G.S.O[c.o]; if (G.myArmy() > G.theirArmy(o) * 0.9) { T('claim arms ' + o.kind); settle(G.claimArms(c)); drain(); break; } }
+    if (chance(0.1)) for (const c of G.claims(m())) { const o = G.S.O[c.o]; if (!G.armsNo(o, G.legit()) && G.myArmy() > G.theirArmy(o) * 0.9) { T('claim arms ' + o.kind); settle(G.claimArms(c)); drain(); break; } }
     if (G.D().men < G.capMen() - 5 && d().coin > 600 && B.includes('barracks')) go(G.acts('barracks'), 'men');
     if (chance(0.1) && d().coin < 400 || (chance(0.03))) { const t = G.S.L.filter(l => l.k === m().k && l.id !== pl.id && G.daysTo(l.id) < 6); if (t.length && !G.homeHere()) { settle(G.travel(pick(t).id)); drain(); continue; } }
     if (chance(0.15)) for (const b of B) if (b !== 'homes') for (const a of guildActs(b)) if (!a.no) go([a], a.id); if (chance(0.06)) for (const b of ['tavern', 'barracks', 'hall'] as const) if (B.includes(b)) for (const a of G.acts(b)) if (['fists', 'bout', 'bounty'].includes(a.id) && !a.no && chance(0.5)) { go([a], a.id); break; } if (chance(0.1) && d().coin > 20) { const L = B.flatMap(b => (b === 'homes' ? [] : G.stock(b).items)); if (L.length) { const x = pick(L); if (!G.buyItem(x.id).bad) { T('item'); if (x.k !== 'gift' && x.k !== 'toy') G.useItem(x.id); } } }

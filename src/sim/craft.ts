@@ -1,4 +1,5 @@
 /** Making things: raw goods in, better goods out, and somebody who wants them. Your own yards make; markets, shops and contracts buy. */
+import { quickH } from './knack.ts';
 import { GOODS, GP, JOB, type Bld, type Good, type PType } from './defs.ts';
 import { apart, chance, clamp, hash, pick, ri } from './rng.ts';
 import { SHIFT } from './day.ts';
@@ -44,7 +45,7 @@ export const makeNo = (l: Lot, i: number, r: Recipe) => { const a = l.a[i]!, lac
 /** One shift at your own bench. What does not come out even is carried over to the next. */
 export function make(l: Lot, i: number, r: Recipe, hits = 0): R {
   const no = makeNo(l, i, r); if (no) return { t: no, bad: 1 }; const a = l.a[i]!, w = yieldOf(l, i, r, me(), hits), P = (S.D.part ??= {}), tot = (P[r.id] ?? 0) + w, n = Math.floor(tot), fine = !isGood(r.out) && chance(fineOdds(l, i, hits)), j = JOB[WK[a.k].j[a.lv - 1]]; P[r.id] = tot - n;
-  for (const [k, q] of inputs(r)) takeOut(k, q); if (n) put(r.out, n, fine); learn(me(), j.s, j.diff + 2, 5 * 0.8, 1 + hits * 0.12); (S.D.jobs ??= {})[j.id] = (S.D.jobs[j.id] ?? 0) + 1; bump('work'); bump('ownwork'); bump('made', n); S.D.routine = { t: 'own', id: `${l.n}:${i}` }; spend(SHIFT, j.str ? 14 : 9, 3);
+  for (const [k, q] of inputs(r)) takeOut(k, q); if (n) put(r.out, n, fine); learn(me(), j.s, j.diff + 2, 5 * 0.8, 1 + hits * 0.12); (S.D.jobs ??= {})[j.id] = (S.D.jobs[j.id] ?? 0) + 1; bump('work'); bump('ownwork'); bump('made', n); S.D.routine = { t: 'own', id: `${l.n}:${i}` }; spend(quickH(SHIFT), j.str ? 14 : 9, 3);
   return { t: n ? `${n} ${fine ? 'fine ' : ''}${nameOf(r.out).toLowerCase()}, in your store` : `${nameOf(r.out)}: ${Math.round((tot - n) * 100)}% done`, i: iconOf(r.out), act: j.act, tool: j.tool, days: 1 };
 }
 // ── selling

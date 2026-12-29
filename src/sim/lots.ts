@@ -1,7 +1,7 @@
 /** Land of your own. Every place has a few lots; a lot holds two or three areas; an area holds a house or a yard you work, or hire somebody to work. */
 import { festDay } from './calendar.ts';
 import { stocked } from './craft.ts';
-import { tk, tless } from './tech.ts';
+import { rule, tk, tless } from './tech.ts';
 import { FAMS, JOB, PLACES, PLOTS, RANKS, RM, ROOMS, SK, rankOf, type Bld, type Job, type PType } from './defs.ts';
 import { clamp } from './rng.ts';
 import { gave } from './loops.ts';
@@ -74,11 +74,13 @@ const near1 = (t: PType): Mats => (({ village: [0.75, 1, 1.1], abbey: [0.85, 0.9
 export const matPrice = (i: number, pl: Place = here()) => Math.round(MATP[i] * near1(pl.t)[i] * tless('mats') * 10) / 10;
 export const matSeller = (p = me().at): Bld => (['workshop', 'market', 'smithy', 'farm'] as Bld[]).find(b => bldsOf(p).includes(b)) ?? 'tavern';
 export const stockM = (): Mats => (S.D.mat ??= [0, 0, 0]);
-export const short = (m: Mats): Mats => m.map((v, i) => Math.max(0, Math.ceil(v - stockM()[i]))) as Mats;
+/** What is still missing. Some builders make do: two of anything for one of what they lack. */
+const lack = (m: Mats): Mats => m.map((v, i) => Math.max(0, Math.ceil(v - stockM()[i]))) as Mats, spare = (m: Mats) => m.reduce((a, v, i) => a + Math.max(0, Math.floor(stockM()[i] - v)), 0);
+export const short = (m: Mats): Mats => { const L = lack(m); if (!rule('stand')) return L; let n = Math.floor(spare(m) / 2); return L.map(v => { const k = Math.min(v, n); n -= k; return v - k; }) as Mats; };
 export const matCost = (m: Mats, pl: Place = here()) => Math.ceil(m.reduce((a, v, i) => a + v * matPrice(i, pl), 0));
 export const hasMats = (m: Mats) => short(m).every(v => !v);
 export function buyMats(m: Mats): R { const c = matCost(m); if (!can(c)) return { t: `Needs ${fmt(c)} crowns`, bad: 1 }; pay(c); const s = stockM(); m.forEach((v, i) => (s[i] += v)); return { t: 'On your cart', i: 'planks' }; }
-const use = (m: Mats) => { const s = stockM(); m.forEach((v, i) => (s[i] = Math.max(0, s[i] - v))); };
+const use = (m: Mats) => { const s = stockM(); let x = rule('stand') ? 2 * lack(m).reduce((a, v) => a + v, 0) : 0; if (x) s.forEach((v, i) => { const k = Math.min(x, Math.max(0, Math.floor(v - m[i]))); s[i] -= k; x -= k; }); m.forEach((v, i) => (s[i] = Math.max(0, s[i] - v))); };
 export const matText = (m: Mats) => m.map((v, i) => (v ? `${v} ${MATN[i].toLowerCase()}` : '')).filter(Boolean).join(', ');
 // ── sets: tools of a trade and furniture for a room, sold only in cities
 export const kits = () => (S.D.kits ??= {});
@@ -147,7 +149,7 @@ export const stewards = (at = me().at) => nearBy().filter(p => p.at === at && ag
 export function setSteward(p: Person): R { (S.D.stew ??= {})[p.at] = p.id; p.hired = 1; trust(p, 8); like(p, 5); bump('steward'); return { t: `${p.n} takes the keys`, i: 'key', go: 'crew' }; }
 export const endSteward = (at: number): R => { const p = steward(at); delete S.D.stew![at]; if (p && !kin(p)) like(p, -8); return { t: p ? `${p.n} hands back the keys` : 'Nobody runs it now', i: 'key', go: 'crew' }; };
 export const hands = (l: Lot) => nearBy().filter(p => l.p === p.at && age(p) >= 16 && age(p) < 68 && !topOff(p) && p.st < 2 && !postAt(p) && !postOf(p) && !p.tr && !(p.id === me().sp && residence()?.p !== l.p) && !S.D.biz.some(b => b.m === p.id));
-export const handNo = (p: Person) => (kin(p) || p.id === me().sp || (p.tru ?? 0) >= 8 ? '' : 'Does not trust you yet. Talk business with them');
+export const handNo = (p: Person) => (kin(p) || p.id === me().sp || rule('anyhand') || (p.tru ?? 0) >= 8 ? '' : 'Does not trust you yet. Talk business with them');
 export function hire(l: Lot, i: number, p: Person): R { const no = handNo(p); if (no) return { t: no, bad: 1 }; const a = l.a[i]!; a.w = p.id; p.hired = 1; like(p, 6); trust(p, 6); bump('hands'); return { t: `${p.n} starts at once`, i: 'handshake', go: 'crew' }; }
 export const letGo = (l: Lot, i: number): R => { const p = workerOf(l.a[i]!); l.a[i]!.w = -1; if (p && !kin(p)) like(p, -6); return { t: p ? `${p.n} packs up` : 'Nobody works here now', i: 'check', go: 'crew' }; };
 export const yardInc = () => allYards().reduce((a, y) => a + (y.a.foc === 'store' ? 0 : handInc(y.l, y.i)), 0);

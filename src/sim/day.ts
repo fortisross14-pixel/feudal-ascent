@@ -6,7 +6,9 @@ import { routineJob } from './lots.ts';
 import { arcsDay } from './arcs.ts';
 import { ordersDay } from './orders.ts';
 import { dealsDay } from './craft.ts';
-import { tless } from './tech.ts';
+import { rule, tless } from './tech.ts';
+import { riseSeason } from './rise.ts';
+import { knackDay } from './knack.ts';
 import { courtSeason, tally } from './court.ts';
 import { festNight } from './calendar.ts';
 import { moments, owed } from './moments.ts';
@@ -34,13 +36,13 @@ export const woke: { v: { q: Bed; coin: number; turn: { inc: number; out: number
 const homely = () => { const h = homeHere(); return h ? family().filter(p => p.at === h.p).length : 0; };
 /** Sleep. The next thing you know it is tomorrow. */
 export function night(q: Bed) {
-  const d = S.D, late = Math.max(0, d.hr - 24), n = d.need, c0 = d.coin; festNight(S.day); if (S.day % DAYS === DAYS - 1) tally(); S.day++; d.hr = q === 'faint' ? 9 : WAKE; d.did = {}; n[0] = { bed: clamp(100 - late * 10), camp: 80, rough: 62, faint: 48 }[q]; if (n[1] < 5) heal(-4); n[1] = clamp(n[1] - 12); n[2] = clamp(n[2] + (homely() ? 16 : -3)); heal({ bed: 2.2 + (homeHere() ? roomLv('bed') : 0), camp: 0, rough: -2, faint: -6 }[q]); if (q === 'faint') pay(Math.min(Math.max(0, d.coin), Math.round(Math.max(0, d.coin) * 0.04)));
-  const dawn = d.dawn; let turn: { inc: number; out: number } | null = null; if (S.day % DAYS === 0) { worldSeason(); courtSeason(); mySeason(); turn = lastSeason(); } else if (S.day % DAYS === 3) roll(); if (S.day % DAYS) milestones(); if (S.P[S.me]?.d === undefined) { arcsDay(); ordersDay(); dealsDay(); owed(); moments(); duesDay(); foulDay(); heartsDay(); reachDay(); loopDay(); for (const l of S.L) offers(l.id); } woke.v = { q, coin: Math.round((c0 - dawn) * 10) / 10, turn }; d.dawn = d.coin;
+  const d = S.D, late = Math.max(0, d.hr - 24), n = d.need, c0 = d.coin; festNight(S.day); if (S.day % DAYS === DAYS - 1) tally(); S.day++; d.hr = q === 'faint' ? 9 : WAKE; d.did = {}; n[0] = { bed: clamp(100 - late * 10), camp: rule('camp') ? 100 : 80, rough: rule('camp') ? 100 : 62, faint: 48 }[q]; if (n[1] < 5) heal(-4); n[1] = clamp(n[1] - 12); n[2] = clamp(n[2] + (homely() ? 16 : -3)); heal({ bed: 2.2 + (homeHere() ? roomLv('bed') : 0), camp: rule('camp') ? 1.5 : 0, rough: rule('camp') ? 1.5 : -2, faint: -6 }[q]); if (q === 'faint') pay(Math.min(Math.max(0, d.coin), Math.round(Math.max(0, d.coin) * 0.04)));
+  const dawn = d.dawn; let turn: { inc: number; out: number } | null = null; if (S.day % DAYS === 0) { worldSeason(); courtSeason(); riseSeason(); mySeason(); turn = lastSeason(); } else if (S.day % DAYS === 3) roll(); if (S.day % DAYS) milestones(); if (S.P[S.me]?.d === undefined) { arcsDay(); ordersDay(); dealsDay(); owed(); moments(); duesDay(); foulDay(); heartsDay(); reachDay(); knackDay(); loopDay(); for (const l of S.L) offers(l.id); } woke.v = { q, coin: Math.round((c0 - dawn) * 10) / 10, turn }; d.dawn = d.coin;
 }
 /** Whole days away: on campaign, over parchment, at a long wedding. Somebody feeds you. */
 export function pass(days: number) { for (let i = 0; i < days && !S.over; i++) { night('camp'); const n = S.D.need; n[1] = Math.max(60, n[1]); n[2] = Math.max(45, n[2]); } }
 /** A road longer than the day has a camp in the middle of it. */
-export function journey(h: number) { const d = S.D; for (let i = 0; i < 40 && h > 0 && !S.over; i++) { const left = Math.max(0, 21 - d.hr), k = Math.min(h, left); if (k > 0) { drift(k, k * 0.6); h -= k; d.need[1] = Math.max(25, d.need[1]); } if (h > 0.01) { night('camp'); d.need[1] = Math.max(45, d.need[1]); } else break; } }
+export function journey(h: number) { const d = S.D; for (let i = 0; i < 40 && h > 0 && !S.over; i++) { const left = Math.max(0, (rule('night') ? 25.9 : 21) - d.hr), k = Math.min(h, left); if (k > 0) { drift(k, k * 0.6); h -= k; d.need[1] = Math.max(25, d.need[1]); } if (h > 0.01) { night('camp'); d.need[1] = Math.max(45, d.need[1]); } else break; } }
 // ── once a day, and not after midnight
 /** Close what cannot be done any more today, and remember what has been. */
 export function gate(l: Act[], who: string | number = ''): Act[] {
@@ -70,7 +72,7 @@ export function bedActs(): Act[] {
   ]);
 }
 /** For anyone without a bed here. */
-export const roughActs = (): Act[] => [{ id: 'hay', n: 'Sleep in the hay', sub: 'Free, cold, and bad for you', ic: 'yard', run: () => sleep('rough') }];
+export const roughActs = (): Act[] => [{ id: 'hay', n: 'Sleep in the hay', sub: rule('camp') ? 'Free, and you sleep like a stone out here' : 'Free, cold, and bad for you', ic: 'yard', run: () => sleep('rough') }];
 // ── letting time go by
 export const jobNow = () => { const r = S.D.routine; if (r?.t === 'own') return routineJob(r.id); const B = bldsOf(me().at); return r && B.includes(JOB[r.id]?.b) ? JOB[r.id] : null; };
 export const studyNow = () => { if (!S.D.study) return null; const [s, c, cap, h] = S.D.study.split('|'); return can(+c) && (h === '1' ? !!homeHere() : bldsOf(me().at).some(b => LESSONS[b]?.some(l => l[0] === s))) ? { s, c: +c, cap: +cap, home: h === '1' } : null; };

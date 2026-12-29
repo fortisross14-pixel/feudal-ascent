@@ -1,4 +1,5 @@
 /** What a long arm can do: a rush worth changing your plans for, somebody to do the work you know by heart, and money a king would like to borrow. */
+import { deed } from './rise.ts';
 import { FAMS, JOB, JOBS, KINGDOMS, type Fam, type Job } from './defs.ts';
 import { S, SE, age, allYards, base, bldsOf, bump, can, earn, fame, fmt, full, jobPay, kin, kingOf, learn, like, live, me, mine, nearBy, pay, say, sway, trust, warOf, type Person, type R } from './game.ts';
 import { open, served, shifts } from './jobs.ts';
@@ -43,7 +44,7 @@ export const GAIN = 1.15;
 /** One king thanks the same house properly only once. */
 export const owedBack = (l: Lent) => Math.round(l.a * Math.pow(GAIN, l.n + 1)), honour = (l: Lent) => { const again = S.D.honoured?.includes(kingOf(l.k)?.id ?? -1), q = again ? 0.25 : 1; return { leg: Math.round(Math.min(8, 1.5 + l.a / 2500) * q), inf: Math.round(Math.min(40, 6 + l.a / 400) * q), pre: Math.round(Math.min(40, 4 + l.a / 400) * q) }; };
 export function takeCoin(l: Lent): R { const v = owedBack(l); S.D.lent = undefined; S.tre[l.k] = Math.max(0, S.tre[l.k] - v); earn(v); return { t: `+${fmt(v)} crowns, counted twice`, i: 'coin' }; }
-export function takeHonour(l: Lent): R { const h = honour(l), K = kingOf(l.k); S.D.lent = undefined; S.D.leg = Math.min(100, S.D.leg + h.leg); sway(h.inf); fame(h.pre); if (K) { (S.D.honoured ??= []).push(K.id); like(K, 15); trust(K, 10); } bump('honours'); say(`The crown of ${KINGDOMS[l.k].n} owes House ${S.H[me().h].n} nothing but thanks, and says so aloud.`, 'crown', { me: 1, big: 1 }); return { t: `Legitimacy +${h.leg}, influence +${h.inf}`, i: 'crown' }; }
+export function takeHonour(l: Lent): R { const h = honour(l), K = kingOf(l.k); S.D.lent = undefined; deed(h.leg); sway(h.inf); fame(h.pre); if (K) { (S.D.honoured ??= []).push(K.id); like(K, 15); trust(K, 10); } bump('honours'); say(`The crown of ${KINGDOMS[l.k].n} owes House ${S.H[me().h].n} nothing but thanks, and says so aloud.`, 'crown', { me: 1, big: 1 }); return { t: `Legitimacy +${h.leg}, influence +${h.inf}`, i: 'crown' }; }
 export const runOn = (l: Lent): R => { l.n++; l.s = SE() + 4; return { t: `${fmt(owedBack(l))} crowns, a year from now`, i: 'hourglass' }; };
 // ── every night
 export function reachDay() {
