@@ -9,6 +9,7 @@ import { recipesAt } from './craft.ts';
 import { mineE, offers as favours } from './errands.ts';
 import { newDuel } from './fights.ts';
 import { recall } from './memory.ts';
+import { rule } from './tech.ts';
 import { asks, open, served } from './jobs.ts';
 import { lotAim, workAim } from './plans.ts';
 import { hash, chance, clamp, pick, rf } from './rng.ts';
@@ -68,7 +69,7 @@ export const stakeOf = (o: Offer) => 3 + 4 * o.t;
 export const TERM = ['', 'No strings', 'A rival wants it too', 'Somebody is counting on you', 'The town is watching', 'House against house'];
 export const season = (): Season | undefined => S.D.season;
 export const progress = (s = S.D.season) => (s ? Math.max(0, KD[s.k].count(s.a) - s.base + s.plus) : 0);
-export const daysLeft = () => 8 - dayOf();
+export const daysLeft = () => (S.D.season && S.D.season.s !== SE() ? 1 : 8 - dayOf());
 const quick = () => S.D.heat ?? 0;
 /** Say yes to one of them. */
 export function begin_u(o: Offer, bet: boolean, own = false): R {
@@ -85,14 +86,14 @@ export function rivalNow(): Person | undefined {
 const once = (s: Season, k: string) => (s.did?.includes(k) ? 'Done already this season' : undefined), back = (s: Season, n: number) => { if (s.riv) s.riv.v = Math.max(0, s.riv.v - s.riv.sp * n); };
 /** Five ways to deal with a rival: influence, coin, cunning, fists, or half the purse. Each once a season. */
 export function rivalActs(): Act[] {
-  const s = S.D.season, r = s?.riv && live(s.riv.p); if (!s?.riv || !r || s.late) return []; const d = S.D, m = me(), near = r.at === m.at, ci = 4 + 3 * s.t, cc = Math.max(8, r5(s.purse * 0.35)), w = clamp(0.4 + (skill(m, 'intrigue') - base(r, 'intrigue')) / 90, 0.1, 0.92), did = (k: string) => (s.did ??= []).push(k);
+  const s = S.D.season, r = s?.riv && live(s.riv.p); if (!s?.riv || !r || s.late) return []; const d = S.D, m = me(), near = r.at === m.at, ci = 4 + 3 * s.t, cc = Math.max(8, r5(s.purse * 0.35)), w = clamp(0.4 + (skill(m, 'intrigue') - base(r, 'intrigue')) / 90, 0.1, 0.92), did = (k: string) => (s.did ??= []).push(k), keep = rule('share') ? 0.8 : 0.6;
   const L = (n: number) => (n === 1 ? 'a day' : `${n} days`);
   return [
     { id: 'rword', n: 'A word in the right ear', sub: `Sets them back ${L(2)}. Uses ${ci} influence`, ic: 'influence', no: once(s, 'word') ?? (d.inf < ci ? `Needs ${ci} influence` : undefined), run: (): R => { did('word'); d.inf -= ci; back(s, 2); return { t: `Doors close for ${r.n}`, i: 'influence' }; } },
     { id: 'rbid', n: 'Outbid them', sub: `Sets them back ${L(2)}`, ic: 'coin', cost: cc, no: once(s, 'bid') ?? (can(cc) ? undefined : `Needs ${cc} crowns`), run: (): R => { did('bid'); pay(cc); back(s, 2); return { t: `${r.n} finds everything already sold`, i: 'coin' }; } },
-    { id: 'rtrick', n: 'Get in their way', sub: `Three days, if it works: ${Math.round(w * 100)} in 100`, ic: 'intrigue', no: once(s, 'trick') ?? (near ? undefined : `${r.n} is in ${S.L[r.at].n}`), h: 1, run: (): R => { did('trick'); spend(1); learn(m, 'intrigue', base(r, 'intrigue'), 3); if (chance(w)) { back(s, 3); return { t: 'Their cart is found in the pond. A mystery', i: 'intrigue' }; } like(r, -10); trust(r, -12); d.rep[m.at] = clamp((d.rep[m.at] ?? 0) - 3); return { t: 'You were seen. People talk', bad: 1, i: 'eye' }; } },
-    { id: 'rface', n: 'Settle it with fists', sub: `${odds(brawler(m), brawler(r))}. Win, and they lose three days`, ic: 'fist', no: once(s, 'face') ?? (!near ? `${r.n} is in ${S.L[r.at].n}` : m.hp < 25 ? 'You are in no state for it' : undefined), run: (): R => { did('face'); return { scene: { t: 'duel', d: newDuel(brawler(m), brawler(r)), foe: r, title: `You and ${r.n}, at last`, mode: 'street', fists: 1, done: ok => { bump('fists'); learn(me(), 'sword', 22, 3); spend(0.5, 8); like(r, -6); if (ok) { heal(-3); fame(2); if (S.D.season === s) back(s, 3); return { t: `${r.n} stays in bed for three days`, i: 'victory' }; } heal(-12); return { t: `${r.n} walks away whistling`, bad: 1, i: 'wound' }; } } }; } },
-    { id: 'rshare', n: 'Offer to do it together', sub: `You keep ${fmt(r5(s.purse * 0.6))} of ${fmt(s.purse)}. They stop being in your way`, ic: 'handshake', no: once(s, 'share') ?? (!near ? `${r.n} is in ${S.L[r.at].n}` : r.rel < -35 ? `${r.n} would rather eat the purse` : undefined), run: (): R => { did('share'); s.purse = r5(s.purse * 0.6); s.riv = undefined; like(r, 16); trust(r, 10); d.heat = Math.max(0, quick() - 1); recall(r, 'kept'); return { t: `${r.n} did not expect that`, i: 'handshake' }; } },
+    { id: 'rtrick', n: 'Get in their way', sub: `Three days, if it works: ${Math.round(w * 100)} in 100`, ic: 'intrigue', no: (rule('twice') && !s.did?.includes('trick2') ? undefined : once(s, 'trick')) ?? (near ? undefined : `${r.n} is in ${S.L[r.at].n}`), h: 1, run: (): R => { did(s.did?.includes('trick') ? 'trick2' : 'trick'); spend(1); learn(m, 'intrigue', base(r, 'intrigue'), 3); if (chance(w)) { back(s, 3); return { t: 'Their cart is found in the pond. A mystery', i: 'intrigue' }; } like(r, -10); trust(r, -12); d.rep[m.at] = clamp((d.rep[m.at] ?? 0) - 3); return { t: 'You were seen. People talk', bad: 1, i: 'eye' }; } },
+    { id: 'rface', n: 'Settle it with fists', sub: `${odds(brawler(m), brawler(r))}. Win, and they lose three days`, ic: 'fist', no: once(s, 'face') ?? (!near && !rule('call') ? `${r.n} is in ${S.L[r.at].n}` : m.hp < 25 ? 'You are in no state for it' : undefined), run: (): R => { did('face'); if (!near) r.at = m.at; return { scene: { t: 'duel', d: newDuel(brawler(m), brawler(r)), foe: r, title: `You and ${r.n}, at last`, mode: 'street', fists: 1, done: ok => { bump('fists'); learn(me(), 'sword', 22, 3); spend(0.5, 8); like(r, -6); if (ok) { heal(-3); fame(2); if (S.D.season === s) back(s, 3); return { t: `${r.n} stays in bed for three days`, i: 'victory' }; } heal(-12); return { t: `${r.n} walks away whistling`, bad: 1, i: 'wound' }; } } }; } },
+    { id: 'rshare', n: 'Offer to do it together', sub: `You keep ${fmt(r5(s.purse * keep))} of ${fmt(s.purse)}. They stop being in your way`, ic: 'handshake', no: once(s, 'share') ?? (!near ? `${r.n} is in ${S.L[r.at].n}` : r.rel < -35 && !rule('share') ? `${r.n} would rather eat the purse` : undefined), run: (): R => { did('share'); s.purse = r5(s.purse * keep); s.riv = undefined; like(r, 16); trust(r, 10); d.heat = Math.max(0, quick() - 1); recall(r, 'kept'); return { t: `${r.n} did not expect that`, i: 'handshake' }; } },
   ];
 }
 // ── the end of it
@@ -100,8 +101,8 @@ export function rivalActs(): Act[] {
 export const race = (): string => { const s = S.D.season, r = s?.riv && live(s.riv.p); if (!s) return ''; const p = Math.floor(progress(s)); if (!s.riv || !r) return `${Math.min(p, s.need)} of ${s.need}`; return s.late ? `${r.n} got there first` : progress(s) / s.need >= s.riv.v / s.need ? `You are ahead of ${r.n}` : `${r.n} is ahead of you`; };
 function finish(win: boolean) {
   const d = S.D, s = d.season!, r = s.riv && live(s.riv.p), w = live(s.who ?? -1), f = clamp(progress(s) / s.need, 0, 1); if (d.due) settle('keep'); d.season = undefined; if (d.track === 's') d.track = undefined;
-  const coin = win ? s.purse * (s.late ? 0.5 : 1) * (s.bet ? 2 : 1) + s.ride * 1.6 : f > 0.3 ? s.purse * 0.4 * f : 0, inf = win ? s.inf : 0, pre = win ? s.pre + (s.bet ? Math.round(s.bet * 1.4) : 0) : 0;
-  d.due = { k: s.k, a: s.a, t: s.t, s: s.s, win, coin: Math.round(coin), f, late: s.late, inf, pre }; if (win) { (d.way ??= {})[s.k] = Math.min(12, winsIn(s.k) + 1); bump('seasons'); fame(pre); sway(inf); d.heat = clamp(quick() + (s.riv ? 1 : 0), 0, 6); } else { bump('missed'); d.heat = Math.max(0, quick() - 1); }
+  const coin = win ? s.purse * (s.late ? 0.5 : 1) * (s.bet ? 2 : 1) + s.ride * 1.6 : (f > 0.3 ? s.purse * 0.4 * f : 0) + (rule('ride') ? s.ride * 0.5 : 0), inf = win ? s.inf : 0, pre = win ? s.pre + (s.bet ? Math.round(s.bet * 1.4) : 0) : f >= 0.5 && rule('mercy') ? s.bet : 0;
+  d.due = { k: s.k, a: s.a, t: s.t, s: s.s, win, coin: Math.round(coin), f, late: s.late, inf, pre }; if (win) { (d.way ??= {})[s.k] = Math.min(12, winsIn(s.k) + 1); bump('seasons'); fame(pre); sway(inf); d.heat = clamp(quick() + (s.riv ? 1 : 0), 0, 6); } else { bump('missed'); d.heat = Math.max(0, quick() - 1); if (pre) d.pre += pre; }
   if (w) { if (win) { trust(w, 14); like(w, 8); recall(w, 'kept'); } else { trust(w, -12); like(w, -5); recall(w, 'broke'); } } if (s.t > 3) d.rep[s.p] = clamp((d.rep[s.p] ?? 0) + (win ? 8 : -7)); if (s.t > 4 && r) { const H = S.H[r.h], n = 12; if (win) { H.pre = Math.max(0, H.pre - n); fame(n); } else { H.pre += n; fame(-n); } }
   if (s.k === 'home' && win) for (const p of family()) { like(p, 8); if (p.id === me().sp) p.love = clamp(p.love + 10); if (age(p) < 16) for (const k of SKILLS) p.sk[SI[k]] = clamp(p.sk[SI[k]] + 0.4 * p.tal[SI[k]]); } if (r && win) { like(r, -4); r.met = 1; }
   say(win ? `Done: ${low(KD[s.k].n(s.a))}.${r && !s.late ? ` ${r.n} comes second.` : ''}` : `It came to nothing: ${low(KD[s.k].n(s.a))}.`, KD[s.k].i(s.a), { me: 1 });
@@ -110,17 +111,18 @@ function finish(win: boolean) {
 export function doneNow(): boolean { const s = S.D.season; if (!s || progress(s) < s.need) return false; finish(true); return true; }
 export type How = 'keep' | 'share' | 'carry';
 /** Two in a row may ride, no more. */
-export const rideNo = () => { const q = S.D.due; return !q?.win || q.coin < 5 ? 'Nothing to carry' : (S.D.rode ?? 0) >= 2 ? 'Twice in a row is luck enough' : ''; };
+export const rideNo = () => { const q = S.D.due; return !q?.win || q.coin < 5 ? 'Nothing to carry' : (S.D.rode ?? 0) >= maxRide() ? `${maxRide() > 2 ? 'Three times' : 'Twice'} in a row is luck enough` : ''; };
+const maxRide = () => (rule('ride') ? 3 : 2);
 export const shareInf = (c: number) => Math.round(Math.min(14, 3 + c / 45));
 /** Keep it, share it, or let it ride on the next one. */
 export function settle(h: How): R {
   const d = S.D, q = d.due; if (!q) return { t: 'Nothing to settle', bad: 1 }; d.due = undefined; if (h === 'carry' && !rideNoFor(q)) { d.carry = q.coin; d.rode = (d.rode ?? 0) + 1; d.three = undefined; return { t: `${fmt(q.coin)} crowns ride on the next one`, i: 'dice', go: 'season' }; } d.rode = 0;
   if (h === 'share' && q.coin > 3) { const c = Math.round(q.coin / 2), n = shareInf(q.coin); earn(c); sway(n); d.rep[me().at] = clamp((d.rep[me().at] ?? 0) + 4); const L = nearBy().filter(p => age(p) > 16 && !kin(p)); for (const p of L.sort((a, b) => hash(a.id, S.day) - hash(b.id, S.day)).slice(0, 8)) like(p, 3); bump('shared'); return { t: `+${fmt(c)} crowns, influence +${n}, and a loud evening`, i: 'handshake', go: 'season' }; } earn(q.coin); return { t: q.coin ? `+${fmt(q.coin)} crowns` : 'Better luck next season', i: q.coin ? 'coin' : 'calendar', go: 'season' };
 }
-const rideNoFor = (q: Due) => !q.win || q.coin < 5 || (S.D.rode ?? 0) >= 2;
+const rideNoFor = (q: Due) => !q.win || q.coin < 5 || (S.D.rode ?? 0) >= maxRide();
 /** Once a night: the rival works too, and an ended season is an ended season. */
 export function loopDay() {
-  const d = S.D, s = d.season; if (d.pressed && d.pressed.d < S.day) d.pressed = undefined; if (!s) return; if (s.riv && !s.late) { const r = live(s.riv.p); if (!r) s.riv = undefined; else { s.riv.v += s.riv.sp * rf(0.7, 1.3); if (s.riv.v >= s.need && progress(s) < s.need) { s.late = 1; S.ev.push({ id: 'beaten', a: { p: r.id } }); } } } if (progress(s) >= s.need) finish(true); else if (s.s !== SE()) finish(false);
+  const d = S.D, s = d.season; if (d.pressed && d.pressed.d < S.day) d.pressed = undefined; if (!s) return; if (s.riv && !s.late) { const r = live(s.riv.p); if (!r) s.riv = undefined; else { s.riv.v += s.riv.sp * rf(0.7, 1.3); if (s.riv.v >= s.need && progress(s) < s.need) { s.late = 1; S.ev.push({ id: 'beaten', a: { p: r.id } }); } } } if (progress(s) >= s.need) finish(true); else if (s.s !== SE() && !(rule('grace') && s.s === SE() - 1 && dayOf() === 1)) finish(false);
 }
 /** A new head of the family: what the old one had in hand is over, and half of what they were known for stays. */
 export function inherit(old: Person) {

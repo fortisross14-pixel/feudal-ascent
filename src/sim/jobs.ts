@@ -10,7 +10,7 @@ export const inGuild = (fam: Fam) => !!S.D.guilds?.includes(fam);
 export const GUILDB: Partial<Record<Fam, Bld[]>> = { smith: ['smithy'], wood: ['workshop'], tailor: ['tailor'], trade: ['guild', 'market'], dock: ['docks'] };
 const of = (a: number, b: number) => Math.max(0, Math.min(1, a / b));
 /** A letter of introduction stands in for being known. */
-const known = (j: Job) => !!S.D.intro?.includes(j.id);
+const known = (j: Job) => !!S.D.intro?.includes(j.id) || !!S.D.trained?.includes(j.fam);
 function need(q: Need, j: Job, K: Person | undefined): Ask | null {
   const at = BN[j.b].toLowerCase(), who = K ? K.n : `the head of the ${at}`;
   switch (q.k) {

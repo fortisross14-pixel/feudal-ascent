@@ -15,7 +15,7 @@ import { lesson, now, skipAll } from './guide.ts';
 import { cfg, saveCfg } from './flow.ts';
 import { missionsPage, openCount } from './missions.ts';
 import { landRows } from './land.ts';
-import { seasonRow } from './season.ts';
+import { rushRow, seasonRow } from './season.ts';
 import { grouped, kinWord, personRow, rowB, sure, to, whereW } from './pages.ts';
 import { snd } from '../audio.ts';
 const money = (n: number, s?: string) => [h('span.num.good', `+${fmt(n)}`), s ? h('small', s) : null], days = (n: number) => (n <= 0 ? 'Today is the last day' : `${n} ${n === 1 ? 'day' : 'days'} left`), low = (s: string) => s.replace(/^./, c => c.toLowerCase());
@@ -46,7 +46,7 @@ export const today = (root = true) => open('today', () => {
   const s = now(), less = lesson() >= 0, d = D(), E = mineE(), N = openCount(), P = L.projs(), tips = less ? [] : L.today().slice(0, 3), ag = again(), g = L.goalOf(), tour = S.tour.find(t => t.s === SE() && S.L[t.p].k === me().k), nm = here().n;
   return { t: less ? 'Your first day' : 'Today', i: ic('star'), sub: `Day ${G.dayOf()} of ${SEASONS[SE() % 4].toLowerCase()}, ${G.clock()}, in ${nm}`, body: [
     s && less ? [h('div.row.hot', ic(s.i), h('div', h('b', s.n), h('small', s.d))), h('p', 'Follow the golden arrow. The dots on the ground show the way.'), rowB(ic('forward'), 'Skip the lessons', 'I will find my own way', null, { tap: () => { skipAll(); close(); } })] : null,
-    less ? null : (x => (x ? [h('h3', 'This season'), x] : null))(seasonRow()), tips.length || ag ? h('h3', 'Now') : null, ...tips.map(t => rowB(ic(t.i), t.n, t.d, null, { hot: !!t.hot, id: 'tip', tap: () => tipGo(t) })), ag ? rowB(ic('c_hammer'), `Work again: ${low(ag.j.n)}`, ag.no ?? (ag.j.own ? 'On your own ground' : `At the ${BN[ag.j.b].toLowerCase()}`), money(ag.pay, `${G.SHIFT} hours`), { id: 'again', no: ag.no, hot: !tips.some(t => t.hot), tap: () => to.again() }) : null,
+    less ? null : (x => (x ? [h('h3', 'This season'), x] : null))(seasonRow()), less ? null : rushRow(), tips.length || ag ? h('h3', 'Now') : null, ...tips.map(t => rowB(ic(t.i), t.n, t.d, null, { hot: !!t.hot, id: 'tip', tap: () => tipGo(t) })), ag ? rowB(ic('c_hammer'), `Work again: ${low(ag.j.n)}`, ag.no ?? (ag.j.own ? 'On your own ground' : `At the ${BN[ag.j.b].toLowerCase()}`), money(ag.pay, `${G.SHIFT} hours`), { id: 'again', no: ag.no, hot: !tips.some(t => t.hot), tap: () => to.again() }) : null,
     less && !E.length ? null : [h('h3', 'Missions'), rowB(ic('scroll'), N ? `${N} open ${N === 1 ? 'mission' : 'missions'}` : 'No missions yet', 'See them all, and choose which one the arrow follows', ic('forward'), { id: 'missions', hot: N > 0, tap: () => missionsPage() })],
     !less && !P.length ? rowB(ic('plus'), 'Choose something to work towards', 'A job, a friend, a home, a horse', null, { id: 'wishes', hot: true, tap: wishes }) : null,
     less || !g ? null : [h('h3', 'Your ambition'), rowB(ic(g.i), g.n, g.d, null, { id: 'amb', extra: bar(g.f()), tap: ambitions })], less ? null : [h('h3', 'Coming up'), (n => rowB(ic(n.f.i), n.f.n, `${CAL.inDays(n.days)}. ${CAL.brought() && n.f.q === SE() % 4 ? 'You have brought your share' : n.f.prep}`, null, { id: 'year', tap: year }))(CAL.nextFest())], tour && !less ? [rowB(ic('joust'), `A tournament in ${S.L[tour.p].n}`, tour.p === me().at ? 'Here, until the season ends' : `${G.span(G.roadH(tour.p))} away`, null, { tap: () => { close(true); to.view('map'); } })] : null,

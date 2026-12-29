@@ -5,6 +5,8 @@ import { autoBattle, autoDuel, autoTalk, joustOver, tilt } from '../src/sim/figh
 import { BIZ, BZ, GR, JOBS, LESSONS, OFF, ROOMS, SI, SKILLS, TRACKS, type Skill } from '../src/sim/defs.ts';
 import { guildActs, open } from '../src/sim/jobs.ts';
 import * as Q from '../src/sim/loops.ts';
+import * as X from '../src/sim/reach.ts';
+import { choices, learnTech, ripe } from '../src/sim/tech.ts';
 import { chance, pick, rf, rnd } from '../src/sim/rng.ts';
 export const tally: Record<string, number> = {}; const T = (k: string) => (tally[k] = (tally[k] ?? 0) + 1);
 export function settle(r: G.R | void, depth = 0): void {
@@ -22,6 +24,9 @@ export function loop() {
   const s = d.season; if (s?.riv && s.riv.v / s.need > Q.progress() / s.need && chance(0.3)) { const a = Q.rivalActs().filter(a => !a.no); if (a.length) { const x = pick(a); T(x.id); settle(x.run()); drain(); } }
   if (chance(0.12)) { const a = Q.moveActs().filter(a => !a.no); if (a.length) { const x = pick(a); T(x.id); settle(x.run()); } }
   if (chance(0.15)) { const g = (Object.keys(Q.GIFTS) as Q.Gift[]).filter(g => !Q.gave(g) && !Q.giftNo(g) && Q.GIFTS[g].ok?.(G.here()) !== false); if (g.length && d.coin > Q.giftCost().c * 1.4) { const x = pick(g); settle(Q.give(x)); T('gift ' + x); } }
+  for (const s of ripe()) { const c = choices(s).filter(c => !c.no); if (c.length && learnTech(pick(c).t.id)) T('technique'); }
+  if (chance(0.2) && X.apprs().length < X.apprMax()) { const j = X.teachable()[0], p = X.pupils()[0]; if (j && p) { settle(X.takeOn(p, j)); T('took apprentice'); } }
+  if (chance(0.05) && !X.lendNo() && X.danger() < 0.36) { settle(X.lend(pick(X.sums()))); T('lent'); }
   if (chance(0.15) && d.coin > Q.workCost().c * 1.3) { const g = Q.gifts().filter(g => !Q.spread(g) && !Q.workNo(g)); if (g.length) { settle(Q.carryOut(pick(g))); T('kingdom work'); } }
   if (chance(0.1)) for (const j of JOBS) { const a = Q.introAct(j); if (a && !a.no && G.bldsOf(G.me().at).includes(j.b)) { settle(a.run()); T('intro'); break; } }
 }
@@ -29,7 +34,7 @@ export function loop() {
 function towards(): boolean {
   const d = G.D(), s = d.season; if (!s || chance(0.35)) return false; const B = G.bldsOf(G.me().at);
   if (s.k === 'learn') { for (const b of B) for (const a of G.acts(b)) if (a.id === 'les:' + s.a && !a.no) return go([a], a.id); } if (s.k === 'folk') { const p = G.nearBy().filter(p => G.age(p) > 16 && !d.did['talk' + p.id]); if (p.length) return go(G.personActs(pick(p)), 'talk'); }
-  if (s.k === 'fight') for (const b of B) for (const a of G.acts(b)) if (['fists', 'bounty'].includes(a.id) && !a.no) return go([a], a.id); if (s.k === 'work') { const j = JOBS.filter(j => j.fam === s.a && B.includes(j.b) && open(j) && G.isOpen(j.b)).sort((a, b) => G.jobPay(b) - G.jobPay(a))[0]; if (j && d.hr <= 18) { press(); settle(G.work(j.id, 2)); drain(); return true; } }
+  if (s.k === 'fight') for (const b of B) for (const a of G.acts(b)) if (['fists', 'bounty'].includes(a.id) && !a.no) return go([a], a.id); if (s.k === 'work') { const j = JOBS.filter(j => (j.fam === s.a || X.rushNow() === j.fam) && B.includes(j.b) && open(j) && G.isOpen(j.b)).sort((a, b) => G.jobPay(b) - G.jobPay(a))[0]; if (j && d.hr <= 18) { press(); settle(G.work(j.id, 2)); drain(); return true; } }
   if (s.k === 'home' && G.homeHere() && !d.did.table) { const e = G.meals('hearth').find(x => !x.no); if (e) { settle(e.run()); return true; } } return false;
 }
 /** A steady hand presses on once or twice, and slips now and then. */

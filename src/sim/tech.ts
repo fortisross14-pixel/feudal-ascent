@@ -1,7 +1,7 @@
 /** Techniques: what your hands have really learned. At 25, 42, 60 and 76 in a skill you pick one of five ways to be good at it, and nobody gets them all. */
 import { SI, SK, SKILLS, type Skill } from './defs.ts';
 import { S, type Person } from './world.ts';
-export interface Tech { id: string; s: Skill; /** A second skill, for the ways that join two trades. */ s2?: Skill; n: string; d: string; fx: Record<string, number> }
+export interface Tech { id: string; s: Skill; /** A second skill, for the ways that join two trades. */ s2?: Skill; n: string; d: string; fx: Record<string, number>; /** A rule it changes, for you alone: a key, and what it says. */ r?: [string, string] }
 /** Where in a skill a choice opens. The last two ways of each skill need 42. */
 export const STEPS = [25, 42, 60, 76], PAIR = 30;
 const T = (s: Skill, l: [string, string, Record<string, number>][]): Tech[] => l.map(([n, d, fx], i) => ({ id: s + i, s, n, d, fx }));
@@ -25,8 +25,17 @@ export const TECHS: Tech[] = [
   { id: 'x_env', s: 'intrigue', s2: 'riding', n: 'Royal courier', d: 'Roads take 15% less time, and outlaws miss you', fx: { road: 0.15, amb: 0.25 } },
   { id: 'x_abb', s: 'scholarship', s2: 'faith', n: 'Keeper of the old books', d: 'You learn 15% faster', fx: { learn: 0.15 } },
 ];
+/** One way in every skill bends a rule instead of a number. */
+const RULES: Record<string, [string, string]> = {
+  farming3: ['free', 'The first extra round each day costs you no rest'], crafting1: ['save', 'Once a day, a slip while pressing on is forgiven'], commerce2: ['ride', 'A purse can ride three times, and half comes back if you lose'], diplomacy1: ['share', 'A rival always agrees to share, and you keep four fifths'],
+  admin0: ['grace', 'A season\'s undertaking may finish one day late'], sword0: ['call', 'A rival comes when you call them out, wherever they are'], riding3: ['away', 'If you run on the road, you always get away'], command2: ['teach', 'You can teach one more apprentice'],
+  intrigue2: ['twice', 'You can get in a rival\'s way twice a season'], scholarship0: ['book', 'A lesson counts as half a shift in a season of that trade'], medicine2: ['blood', 'Too tired to press on? You can pay with health'], faith0: ['mercy', 'Your stake comes back if you got at least half way'],
+};
+for (const t of TECHS) if (RULES[t.id]) t.r = RULES[t.id];
 export const TC = Object.fromEntries(TECHS.map(t => [t.id, t])) as Record<string, Tech>;
 export const techs = (p: Person | undefined = S.P[S.me]) => p?.tec ?? [];
+/** Does one of your techniques bend this rule? */
+export const rule = (k: string) => techs().some(id => TC[id]?.r?.[0] === k);
 /** One, and whatever your techniques add to it. */
 export const tk = (k: string) => { let v = 1; for (const id of techs()) v += TC[id]?.fx[k] ?? 0; return v; };
 /** The same, for things you would rather have less of. */

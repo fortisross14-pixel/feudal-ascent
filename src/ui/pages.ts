@@ -17,6 +17,7 @@ import { seen } from './guide.ts';
 import { claimOn } from '../sim/foul.ts';
 import { TIER } from '../sim/bonds.ts';
 import { introAct, introCost } from '../sim/loops.ts';
+import { rushNow } from '../sim/reach.ts';
 import { isEx, isLover, mood } from '../sim/hearts.ts';
 import { app, back, close, open, refresh, theme, toast, type Sheet } from './shell.ts';
 import { bar, cap, crest, h, ic, type Kid } from './dom.ts';
@@ -43,7 +44,7 @@ const introRow = (j: Job): Kid => { const a = introAct(j); return a ? h('button.
 /** The same work, for nothing, for as long as it goes well. */
 const practice = (l: Act[]): Kid => { const F = [...new Set(l.filter(a => a.id.startsWith('job:')).map(a => JOB[a.id.slice(4)].fam))]; return F.length && D().tut === undefined ? [h('h3', 'Just for the hands'), ...F.map(f => rowB(ic(FAMS[f].i), `Practise ${low1(FAMS[f].n)}`, 'No pay, no clock, no cost. How long can you keep it up?', D().best?.[f] ? [h('b.num', String(D().best![f])), h('small', 'best run')] : null, { id: 'practise', tap: () => to.practise(f) }))] : null; };
 const low1 = (s: string) => s.replace(/^./, c => c.toLowerCase());
-const jobs = (l: Act[]): Kid => { const J = l.filter(a => a.id.startsWith('job:')).sort((a, b) => JOB[a.id.slice(4)].fam.localeCompare(JOB[b.id.slice(4)].fam) || JOB[a.id.slice(4)].lv - JOB[b.id.slice(4)].lv), F = [...new Set(J.map(a => JOB[a.id.slice(4)].fam))]; return [...F.flatMap(f => [h('h3.fam', FAMS[f].n, h('small', `Your ${SK[FAMS[f].s].n.toLowerCase()}: ${RANKS[rankOf(base(me(), FAMS[f].s))].toLowerCase()}`)), ...J.filter(a => JOB[a.id.slice(4)].fam === f).map(jobRow)]), ...l.filter(a => !a.id.startsWith('job:')).map(actRow)]; };
+const jobs = (l: Act[]): Kid => { const J = l.filter(a => a.id.startsWith('job:')).sort((a, b) => JOB[a.id.slice(4)].fam.localeCompare(JOB[b.id.slice(4)].fam) || JOB[a.id.slice(4)].lv - JOB[b.id.slice(4)].lv), F = [...new Set(J.map(a => JOB[a.id.slice(4)].fam))]; return [...F.flatMap(f => [h('h3.fam', FAMS[f].n, h('small', `Your ${SK[FAMS[f].s].n.toLowerCase()}: ${RANKS[rankOf(base(me(), FAMS[f].s))].toLowerCase()}`)), rushNow() === f ? h('div.row.plain.hot', ic('star'), h('div', h('b', 'A rush today'), h('small', 'Every shift pays 60% more, and counts for more')), h('span.r', h('b.num.good', '+60%'))) : null, ...J.filter(a => JOB[a.id.slice(4)].fam === f).map(jobRow)]), ...l.filter(a => !a.id.startsWith('job:')).map(actRow)]; };
 /** Where somebody is, in words. */
 export const whereW = (p: Person) => { const w = G.whereIs(p); return w === 'street' ? 'Out in the street' : w === 'home' ? 'At your house' : w.startsWith('h:') ? 'At home' : `At the ${BN[w as Bld].toLowerCase()}`; };
 export const grouped = (l: Act[]) => { const g = new Map<string, Act[]>(); for (const a of l) { const k = a.grp ?? ''; g.set(k, [...(g.get(k) ?? []), a]); } const O = ['Tournament', 'War', 'Work', 'Fight', 'Learn', 'Company', 'Faith', 'Care', 'Buy', 'Business', 'Power', 'Home', '']; return [...g].sort((a, b) => O.indexOf(a[0]) - O.indexOf(b[0])).flatMap(([k, v]) => k === 'Work' ? jobs(v) : [k && g.size > 1 ? h('h3', k) : null, ...v.map(actRow)]); };

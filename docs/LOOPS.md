@@ -83,12 +83,21 @@ Six robot families again, 60 years each, whole lives added together.
 
 Rich families still end richer. What is new is that the coin has a use: the six families paid for 27 kingdom works between them.
 
+## Release 3.8: three flags answered
+| Flag | Answer |
+|---|---|
+| Techniques only change numbers | One in each of the 12 skills now bends a rule: a slip forgiven, a day of grace, a purse that rides three times. The other 54 still change numbers |
+| The best job is repeated for ever | After 60 shifts you can teach it. The apprentice works daily for a small share and adds half a shift a day to a season of that trade. After a year: set them up (coin, and doors open everywhere in that trade), keep them, or part. A daily **rush** pays 60% more in one trade, mostly among those you have tried |
+| Late coin has no use | **Lend to the crown:** a year later take coin (+15%), honours, or let it run on. It fails about one time in six. Set to lose a little coin on average, because honours are the point |
+
+Same robots, 60 years: coin spent is now 93 to 96% of what comes in, and coin at year 60 is 13,000 to 99,000. Before tuning, kings failed one time in sixteen and lending was a tap; that was changed.
+
 ## Flags
-- **Treadmill, fixed in part:** the same kind of undertaking is not offered twice running. Repeating the best job still pays; it just no longer leads anywhere by itself.
-- **Techniques** still only change numbers. Moves carry the new verbs. Next step: turn the third and fifth technique of each skill into moves of their own.
-- **Legitimacy** mattered only for titles you already had a claim to. Town gifts now add to it, so a rich family has a slow road to a title. **Morale** matters only in war.
-- **Late coin** was close to a dead resource. A town gift can now be carried through a whole kingdom: 18 works, 10,000 crowns for the first and 5,000 more for each one after, 945,000 in all. Shops and banks still pay more than most families will spend, so this needs watching.
-- **Not proven by machine:** whether five minutes of *Practise* is fun. Robots can show that skill counts, not that it pleases.
+- **Techniques:** 54 of 66 are still numbers.
+- **Repetition:** repeating the best job is still allowed and still pays. Robots cannot say whether people will leave it.
+- **Legitimacy** now has many sources, and most robot families reach 80 to 100 within 60 years. Watch whether the throne comes too early.
+- **Morale** matters only in war.
+- **Not proven by machine:** whether five minutes of *Practise* is fun.
 
 ## Data
 ```ts
@@ -100,6 +109,9 @@ rival?:  number                heat?: number           // who, and how much atte
 found?:  Record<place, gift[]> works?: Record<kingdom, gift[]>
 intro?: jobId[]         // town gifts, introductions
 move?:   { s; n }              taught?: Skill[]        // moves used this season, moves the family hands down
+appr?:   { p; j; l; n; kept? }[] trained?: trade[]      // apprentices, trades with somebody of yours in them
+lent?:   { k; a; s; king; n }  honoured?: number[]     // a king's debt, kings who have thanked you
+rush?:   { d; p; f? }                                   // today's rush, fixed for the day
 best?:   Record<trade, number>                         // longest run in practice
 ```
 All optional, so older lives load unchanged. Progress is read from counters the game already keeps, so nothing has to report to it.
