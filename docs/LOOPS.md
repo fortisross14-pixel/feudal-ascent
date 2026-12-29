@@ -86,14 +86,13 @@ Rich families still end richer. What is new is that the coin has a use: the six 
 ## Release 3.8: three flags answered
 | Flag | Answer |
 |---|---|
-| Techniques only change numbers | One in each of the 12 skills now bends a rule: a slip forgiven, a day of grace, a purse that rides three times. The other 54 still change numbers |
+| Techniques only change numbers | Settled in 3.9. All 66 let you do something: a new action, a move in a fight, a lever in a talk, or a rule that bends. The number is now the small print (`tech.ts` RULES, `knack.ts`) |
 | The best job is repeated for ever | After 60 shifts you can teach it. The apprentice works daily for a small share and adds half a shift a day to a season of that trade. After a year: set them up (coin, and doors open everywhere in that trade), keep them, or part. A daily **rush** pays 60% more in one trade, mostly among those you have tried |
 | Late coin has no use | **Lend to the crown:** a year later take coin (+15%), honours, or let it run on. It fails about one time in six. Set to lose a little coin on average, because honours are the point |
 
 Same robots, 60 years: coin spent is now 93 to 96% of what comes in, and coin at year 60 is 13,000 to 99,000. Before tuning, kings failed one time in sixteen and lending was a tap; that was changed.
 
 ## Flags
-- **Techniques:** 54 of 66 are still numbers.
 - **Repetition:** repeating the best job is still allowed and still pays. Robots cannot say whether people will leave it.
 - **Legitimacy** now has many sources, and most robot families reach 80 to 100 within 60 years. Watch whether the throne comes too early.
 - **Morale** matters only in war.
@@ -121,3 +120,11 @@ All optional, so older lives load unchanged. Progress is read from counters the 
 2. Press on and Practise around the existing work games.
 3. `ui/season.ts`: choose, follow, settle. Joined to Today, Missions, the arrow, the night page and the welcome back.
 4. Robots play it; compare the money and prestige tables above. Old lives, tests, all screen sizes, publish.
+
+## The road to a crown (3.9)
+Legitimacy is a sum the player can read line by line (`rise.ts`, `parts`).
+- Only the greatest title counts in full. A new one starts at 30% and takes 6 years to reach its whole weight. Other titles together give 10 at most, offices 12, good deeds 25 with each one helping a little less.
+- One rung at a time: a count needs 5 years with a title in the family, a duke 10. Two offices at once, and never two of a kind.
+- A crown by law needs three things: a great seat (count or duke) in the family for 15 years, legitimacy 70, and a claim. By arms: 7 years in the seat, legitimacy 50, a claim, and an army that also beats every lord who still likes the king. The great council, over an empty throne: legitimacy 50 and a great seat.
+- The seat passes from parent to child without starting again. Marrying into the royal line still works.
+- New optional fields: `held`, `seat`, `nob`, `knk`, `belt`, `untax`. Titles in old lives count at full weight from the first day.

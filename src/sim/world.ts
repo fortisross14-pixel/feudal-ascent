@@ -1,4 +1,5 @@
 /** The world and everyone in it. It runs whether or not the player does anything. */
+import { riseSeason } from './rise.ts';
 import { FAMILY, given } from './names.ts';
 import { DAYS, GOODS, GT, JOBS, KINGDOMS, LANES, OFF, PLACES, ROADS, SI, SKILLS, type Fam, type PType, type Skill, type Slot, type Track } from './defs.ts';
 import { credit } from './jobs.ts';
@@ -43,7 +44,7 @@ export interface Log { s: number; t: string; i: string; big?: 1; me?: 1; k?: num
 export interface Ev { id: string; a?: any; /** Its own dice, thrown once. */ r?: number }
 export interface State { v: number; seed: number; day: number; me: number; nid: number; P: Record<number, Person>; H: House[]; O: Office[]; L: Place[]; wars: War[]; rl: number[][]; tre: number[]; D: Dyn; log: Log[]; ev: Ev[]; tour: { p: number; s: number; t: number }[]; over?: 1; hist: { s: number; w: number; p: number }[]; past: number[] }
 export let S: State;
-export const load = (s: State) => { S = s; seed(s.seed); dist = null; if (s.v < 2) older(s); if (s.v < 3) grown(s); if (s.v < 4) landed(s); };
+export const load = (s: State) => { S = s; seed(s.seed); dist = null; if (s.v < 2) older(s); if (s.v < 3) grown(s); if (s.v < 4) landed(s); if (s.D && !s.D.held) riseSeason(); };
 /** Lives begun before land came in lots. */
 function landed(s: State) { s.v = 4; if (!s.D) return; settleOld(); delete (s.D as { offers?: unknown }).offers; }
 /** Lives begun before trades had levels: their skill speaks for the years they put in, and every town gets its young people. */

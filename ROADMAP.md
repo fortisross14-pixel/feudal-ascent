@@ -13,6 +13,7 @@ Each release is built, tested, and published on its own. Lives from every earlie
 | **3.6 Friends, foes and love** | Favours to ask of friends, insults and dirty tricks, ways to get a loan back, a marriage that needs care and notices everything, a Missions page with tracking, five levels in every trade with a new twist at each, and a map of the town you are in. |
 | **3.7 The season** | One undertaking a season, with a stake, a rival and a purse to keep, share or let ride. Stop or press on after good work. Moves, gifts to towns, letters of introduction. The design is in `docs/LOOPS.md`. |
 | **3.8 Reach** | One technique in every skill bends a rule. A daily rush in some trade. Apprentices for the work you know by heart. Money for a king, who may not pay it back. |
+| **3.9 The long road** | The crown takes generations: titles ripen, one rung at a time, and three things must be true before the law hears you. All 66 techniques now let you do something new. |
 
 Left out on purpose: app stores, prices and trailers. They are not about the game itself.
 Needs people, not code: play-tests with strangers, and a listen on a real tablet.
